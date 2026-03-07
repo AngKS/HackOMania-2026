@@ -78,11 +78,22 @@ class ArticleBackSource(BaseModel):
 
 class User(BaseModel):
     user_id: uuid.UUID = Field(default_factory=_uuid)
+    google_sub: str = ""
     username: str
     email: str
+    picture_url: str | None = None
     credits: int = 100
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: User
 
 
 class CreditTransaction(BaseModel):

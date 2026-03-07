@@ -153,10 +153,11 @@ def _credit_user(
 
     # Update user balance
     client.insert("users", [[
-        user_id, user["username"], user["email"],
-        new_balance, user["created_at"], now,
+        user_id, user.get("google_sub", ""), user["username"], user["email"],
+        user.get("picture_url"), new_balance, user["created_at"], now,
     ]], column_names=[
-        "user_id", "username", "email", "credits", "created_at", "updated_at",
+        "user_id", "google_sub", "username", "email", "picture_url",
+        "credits", "created_at", "updated_at",
     ])
 
     # Insert credit transaction
