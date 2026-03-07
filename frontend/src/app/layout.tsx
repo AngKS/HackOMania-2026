@@ -1,21 +1,38 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { BottomNav } from "@/components/bottom-nav";
+import type { Metadata, Viewport } from "next";
+import { Crimson_Pro, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const crimsonPro = Crimson_Pro({
+  variable: "--font-headline",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const ibmPlexSans = IBM_Plex_Sans({
+  variable: "--font-body",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-credit",
+  subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "TruthStake",
-  description: "Stake your credibility. Discover the truth.",
+  description:
+    "Stake your credibility. Evaluate news articles blindly and earn credits.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+  themeColor: "#1a1a2e",
 };
 
 export default function RootLayout({
@@ -26,10 +43,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#08080c]`}
+        className={`${crimsonPro.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} font-sans antialiased`}
       >
-        <div className="pb-16">{children}</div>
-        <BottomNav />
+        {children}
       </body>
     </html>
   );
