@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from sse_starlette.sse import EventSourceResponse
 
 from ..schemas import Article
-from ..services import article_service
+from ..services import article_service, source_service
 
 router = APIRouter(prefix="/articles", tags=["articles"])
 
@@ -32,7 +32,7 @@ async def stream_articles(request: Request):
     return EventSourceResponse(event_generator())
 
 
-@router.get("/{article_id}")
+@router.get("/{article_id}", response_model=None)
 async def get_article_details(article_id: UUID, request: Request):
     """Return full article details: core data + source + chain + credibility."""
     client = request.app.state.ch_client
@@ -40,6 +40,18 @@ async def get_article_details(article_id: UUID, request: Request):
     if details is None:
         raise HTTPException(status_code=404, detail="Article not found")
     return details
+
+
+@router.get("/{article_id}/backsources")
+async def get_article_backsources(article_id: UUID, request: Request):
+    """Return the cited back-sources for an article, enriched with source metadata.
+
+    Returns an empty ``backsources`` list (not a 404) when the article exists but
+    has no back-source rows — the article itself is not validated here since
+    back-source data is optional by design.
+    """
+    client = request.app.state.ch_client
+    return source_service.get_article_backsources(client, article_id)
 
 
 @router.get("/{article_id}/stream", response_model=None)
