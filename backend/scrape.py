@@ -1,12 +1,14 @@
 """Scrape news sites via Firecrawl and insert into ClickHouse."""
 
 import argparse
+import json
 import re
 import time
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
+import httpx
 from firecrawl import FirecrawlApp
 
 from clickhouse import get_clickhouse_client, setup_clickhouse_tables
@@ -387,11 +389,493 @@ def scrape_all(articles_per_site: int = ARTICLES_PER_SITE, site_filter: list[str
     client.close()
 
 
+# ── Micronews Singapore via Blogger Feed API ─────────────────────────
+
+MICRONEWS_FEED_BASE = "https://www.micronews.site/feeds/posts/default"
+MICRONEWS_DOMAIN = "micronews.site"
+
+# Labels to scan for Singapore-relevant articles
+MICRONEWS_LABELS = ["Singapore", "news", "economy", "tech", "AI", "work", "life"]
+
+SINGAPORE_KEYWORDS = {"singapore", "sg", "singaporean", "singaporeans", "merlion",
+                       "changi", "hdb", "cpf", "mas", "temasek", "gic"}
+
+
+def _is_singapore_relevant(title: str, summary: str) -> bool:
+    """Check if article content mentions Singapore."""
+    text = (title + " " + summary).lower()
+    return any(kw in text for kw in SINGAPORE_KEYWORDS)
+
+
+def _fetch_blogger_feed(label: str, max_results: int = 25) -> list[dict]:
+    """Fetch articles from Blogger JSON feed API for a given label."""
+    url = f"{MICRONEWS_FEED_BASE}/-/{label}?alt=json&max-results={max_results}"
+    try:
+        resp = httpx.get(url, timeout=15, follow_redirects=True)
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception as e:
+        print(f"  [WARN] Feed fetch failed for label '{label}': {e}")
+        return []
+
+    entries = data.get("feed", {}).get("entry", [])
+    articles = []
+    for entry in entries:
+        title = entry.get("title", {}).get("$t", "")
+        summary = entry.get("summary", {}).get("$t", "")
+        published = entry.get("published", {}).get("$t", "")
+
+        # Find the alternate HTML link
+        article_url = None
+        for link in entry.get("link", []):
+            if link.get("rel") == "alternate" and link.get("type") == "text/html":
+                article_url = link.get("href")
+                break
+
+        if not article_url or not title:
+            continue
+
+        # Parse published date
+        published_date = None
+        if published:
+            try:
+                published_date = datetime.fromisoformat(published).astimezone(timezone.utc)
+            except Exception:
+                pass
+
+        articles.append({
+            "title": title,
+            "summary": summary,
+            "url": article_url,
+            "published_date": published_date,
+        })
+
+    return articles
+
+
+def scrape_micronews_singapore(limit: int = 25):
+    """Scrape Singapore-related articles from Micronews using Blogger feed + Firecrawl."""
+    print("\n=== Micronews Singapore Scraper ===")
+
+    # Step 1: Discover Singapore-relevant articles via Blogger feed
+    print("\nStep 1: Fetching Blogger feeds...")
+    seen_urls = set()
+    candidates = []
+
+    for label in MICRONEWS_LABELS:
+        entries = _fetch_blogger_feed(label, max_results=50)
+        for entry in entries:
+            if entry["url"] in seen_urls:
+                continue
+            seen_urls.add(entry["url"])
+
+            # For the "Singapore" label, all articles are relevant
+            # For other labels, filter by keyword
+            if label == "Singapore" or _is_singapore_relevant(entry["title"], entry["summary"]):
+                candidates.append(entry)
+                print(f"  [{label}] {entry['title'][:80]}")
+
+    print(f"\nFound {len(candidates)} Singapore-relevant articles across all labels")
+    candidates = candidates[:limit]
+
+    if not candidates:
+        print("No articles found.")
+        return
+
+    # Step 2: Init clients and dedup against DB
+    app = FirecrawlApp()
+    client = get_clickhouse_client()
+    setup_clickhouse_tables(client)
+
+    existing_domains = get_existing_source_domains(client)
+    existing_urls = get_existing_article_urls(client)
+
+    # Ensure micronews source exists
+    if MICRONEWS_DOMAIN not in existing_domains:
+        now = _now()
+        source_record = {
+            "source_id": uuid.uuid4(),
+            "name": "Micronews",
+            "domain": MICRONEWS_DOMAIN,
+            "logo_url": None,
+            "is_credible": 0,
+            "community_credibility_pct": None,
+            "total_rounds": 0,
+            "correctly_voted_rounds": 0,
+            "created_at": now,
+            "updated_at": now,
+        }
+        insert_sources(client, [source_record])
+        existing_domains[MICRONEWS_DOMAIN] = source_record["source_id"]
+        print(f"  Created source: Micronews")
+
+    source_id = existing_domains[MICRONEWS_DOMAIN]
+
+    # Filter out already-scraped URLs
+    candidates = [c for c in candidates if c["url"] not in existing_urls]
+    print(f"{len(candidates)} new articles to scrape (after dedup)")
+
+    if not candidates:
+        print("All articles already in DB.")
+        client.close()
+        return
+
+    # Step 3: Scrape each article via Firecrawl
+    print("\nStep 2: Scraping articles via Firecrawl...")
+    scraped_articles = []
+    all_back_sources = []
+    new_sources_batch = []
+
+    for entry in candidates:
+        response = scrape_article(app, entry["url"])
+        if not response:
+            continue
+
+        markdown = response.markdown or ""
+        links = response.links or []
+
+        if not markdown or len(markdown.strip()) < 100:
+            print(f"  [SKIP] Too short: {entry['url']}")
+            continue
+
+        now = _now()
+        article_id = uuid.uuid4()
+        article_record = {
+            "article_id": article_id,
+            "headline": entry["title"],  # Use feed title (more reliable)
+            "article_text": markdown,
+            "article_url": entry["url"],
+            "source_id": source_id,
+            "is_synthetic": 0,
+            "published_date": entry["published_date"],
+            "created_at": now,
+            "updated_at": now,
+        }
+        scraped_articles.append(article_record)
+        existing_urls.add(entry["url"])
+
+        # Extract back-sources
+        back_srcs = extract_back_sources(links, MICRONEWS_DOMAIN)
+        for bs in back_srcs:
+            if bs["domain"] not in existing_domains:
+                bs_now = _now()
+                bs_source = {
+                    "source_id": uuid.uuid4(),
+                    "name": bs["domain"],
+                    "domain": bs["domain"],
+                    "logo_url": None,
+                    "is_credible": 1 if bs["domain"] in KNOWN_CREDIBLE_DOMAINS else 0,
+                    "community_credibility_pct": None,
+                    "total_rounds": 0,
+                    "correctly_voted_rounds": 0,
+                    "created_at": bs_now,
+                    "updated_at": bs_now,
+                }
+                new_sources_batch.append(bs_source)
+                existing_domains[bs["domain"]] = bs_source["source_id"]
+
+            all_back_sources.append({
+                "article_id": article_id,
+                "source_id": existing_domains[bs["domain"]],
+                "citation": bs["url"],
+            })
+
+        print(f"  Scraped: {entry['title'][:80]}")
+        time.sleep(0.5)
+
+    # Step 4: Batch insert
+    print("\nStep 3: Inserting into ClickHouse...")
+    try:
+        if new_sources_batch:
+            insert_sources(client, new_sources_batch)
+            print(f"  Inserted {len(new_sources_batch)} new back-source domains")
+        if scraped_articles:
+            insert_articles(client, scraped_articles)
+            print(f"  Inserted {len(scraped_articles)} articles")
+        if all_back_sources:
+            insert_back_sources(client, all_back_sources)
+            print(f"  Inserted {len(all_back_sources)} back-source links")
+    except Exception as e:
+        print(f"  [ERR] Insert failed: {e}")
+
+    # Summary
+    print(f"\n=== Micronews Singapore Done ===")
+    print(f"Articles: {len(scraped_articles)}")
+    print(f"Back-sources: {len(all_back_sources)}")
+
+    try:
+        for table in ("sources", "articles", "article_back_sources"):
+            result = client.query(f"SELECT count() FROM {table}")
+            print(f"  {table}: {result.result_rows[0][0]} rows")
+    except Exception as e:
+        print(f"  [WARN] Verification query failed: {e}")
+
+    client.close()
+
+
+# ── Coconuts Singapore COVID Satire Scraper ───────────────────────────
+
+COCONUTS_DOMAIN = "coconuts.co"
+COCONUTS_BASE = "https://coconuts.co/singapore"
+
+# Search terms to discover COVID-related humorous/satirical articles
+COCONUTS_COVID_SEARCHES = [
+    "COVID memes satire humor Singapore",
+    "COVID coronavirus circuit breaker pandemic Singapore",
+    "COVID Singapore vaccine fake news parody",
+    "COVID Singapore migrant workers lockdown funny",
+]
+
+COVID_KEYWORDS = {
+    "covid", "coronavirus", "pandemic", "circuit breaker", "lockdown",
+    "safe distancing", "tracetogether", "dorscon", "vaccine", "vaccination",
+    "quarantine", "shn", "stay home", "mask", "swab",
+}
+
+
+def _is_covid_related(url: str, title: str = "", description: str = "") -> bool:
+    """Check if a URL/title/description is COVID-related."""
+    text = (url + " " + title + " " + description).lower()
+    return any(kw in text for kw in COVID_KEYWORDS)
+
+
+def _discover_coconuts_covid_urls(app: FirecrawlApp, limit: int) -> list[dict]:
+    """Discover COVID-related article URLs from Coconuts Singapore via Firecrawl map."""
+    seen = set()
+    results = []
+
+    for query in COCONUTS_COVID_SEARCHES:
+        try:
+            map_result = app.map(COCONUTS_BASE, search=query, limit=50)
+            if not map_result or not map_result.links:
+                continue
+            for link in map_result.links:
+                url = link.url
+                if url in seen:
+                    continue
+                seen.add(url)
+                title = getattr(link, "title", "") or ""
+                desc = getattr(link, "description", "") or ""
+                if _is_covid_related(url, title, desc):
+                    results.append({"url": url, "title": title, "description": desc})
+        except Exception as e:
+            print(f"  [WARN] map failed for query '{query}': {e}")
+            if "rate limit" in str(e).lower():
+                print("  Waiting 30s for rate limit reset...")
+                time.sleep(30)
+        time.sleep(2)
+
+    # Also add known URLs from our research that map might miss
+    known_covid_urls = [
+        "https://coconuts.co/singapore/news/sequestered-and-scared-singaporeans-endure-through-the-power-of-memes",
+        "https://coconuts.co/singapore/lifestyle/dear-covid-19-singaporeans-pandemic-memories-saved-in-diary-entries-videos-by-project",
+        "https://coconuts.co/singapore/news/covid-19-singapore-crests-1000-daily-cases-for-first-time-this-year",
+        "https://coconuts.co/singapore/news/pandemic-hit-hawkers-to-receive-s400-in-gas-rebates-citygas",
+        "https://coconuts.co/singapore/news/report-forged-singapore-vaccine-certificates-part-of-exploding-digital-black-market",
+        "https://coconuts.co/singapore/news/infamous-singapore-anti-mask-mbs-lady-jailed-16-weeks",
+        "https://coconuts.co/singapore/news/prime-minister-lee-hsien-loong-tests-positive-for-covid-19-after-international-work-trips",
+    ]
+    for url in known_covid_urls:
+        if url not in seen:
+            seen.add(url)
+            results.append({"url": url, "title": "", "description": ""})
+
+    print(f"  Discovered {len(results)} COVID-related URLs")
+    return results[:limit]
+
+
+def scrape_coconuts_covid(limit: int = 30):
+    """Scrape COVID-19 satirical/humor articles from Coconuts Singapore."""
+    print("\n=== Coconuts Singapore COVID Satire Scraper ===")
+
+    app = FirecrawlApp()
+    client = get_clickhouse_client()
+    setup_clickhouse_tables(client)
+
+    existing_domains = get_existing_source_domains(client)
+    existing_urls = get_existing_article_urls(client)
+
+    # Ensure Coconuts source exists (marked not credible — humor/irreverent outlet)
+    if COCONUTS_DOMAIN not in existing_domains:
+        now = _now()
+        source_record = {
+            "source_id": uuid.uuid4(),
+            "name": "Coconuts Singapore",
+            "domain": COCONUTS_DOMAIN,
+            "logo_url": None,
+            "is_credible": 0,
+            "community_credibility_pct": None,
+            "total_rounds": 0,
+            "correctly_voted_rounds": 0,
+            "created_at": now,
+            "updated_at": now,
+        }
+        insert_sources(client, [source_record])
+        existing_domains[COCONUTS_DOMAIN] = source_record["source_id"]
+        print("  Created source: Coconuts Singapore")
+
+    source_id = existing_domains[COCONUTS_DOMAIN]
+
+    # Step 1: Discover URLs
+    print("\nStep 1: Discovering COVID article URLs...")
+    candidates = _discover_coconuts_covid_urls(app, limit)
+
+    # Dedup against DB
+    candidates = [c for c in candidates if c["url"] not in existing_urls]
+    print(f"  {len(candidates)} new articles to scrape (after dedup)")
+
+    if not candidates:
+        print("All articles already in DB.")
+        client.close()
+        return
+
+    # Step 2: Scrape each article
+    print("\nStep 2: Scraping articles via Firecrawl...")
+    scraped_articles = []
+    all_back_sources = []
+    new_sources_batch = []
+
+    for entry in candidates:
+        response = scrape_article(app, entry["url"])
+        if not response:
+            continue
+
+        markdown = response.markdown or ""
+        links = response.links or []
+
+        if not markdown or len(markdown.strip()) < 100:
+            print(f"  [SKIP] Too short: {entry['url']}")
+            continue
+
+        # Use metadata title if feed title is empty
+        headline = entry.get("title") or ""
+        if not headline:
+            meta = getattr(response, "metadata", None)
+            if meta:
+                headline = getattr(meta, "title", "") or getattr(meta, "ogTitle", "") or ""
+        if not headline:
+            # Fallback: first markdown heading
+            for line in markdown.split("\n"):
+                stripped = line.strip()
+                if stripped.startswith("# ") and not stripped.startswith("##"):
+                    headline = stripped[2:].strip()
+                    break
+        if not headline:
+            print(f"  [SKIP] No headline: {entry['url']}")
+            continue
+
+        # Parse date from metadata
+        published_date = None
+        meta = getattr(response, "metadata", None)
+        if meta:
+            # Coconuts uses article:published_time in OG tags
+            pub_str = getattr(meta, "article:published_time", None)
+            if pub_str:
+                try:
+                    published_date = datetime.fromisoformat(pub_str).astimezone(timezone.utc)
+                except Exception:
+                    pass
+
+        now = _now()
+        article_id = uuid.uuid4()
+        article_record = {
+            "article_id": article_id,
+            "headline": headline,
+            "article_text": markdown,
+            "article_url": entry["url"],
+            "source_id": source_id,
+            "is_synthetic": 0,
+            "published_date": published_date,
+            "created_at": now,
+            "updated_at": now,
+        }
+        scraped_articles.append(article_record)
+        existing_urls.add(entry["url"])
+
+        # Extract back-sources
+        back_srcs = extract_back_sources(links, COCONUTS_DOMAIN)
+        for bs in back_srcs:
+            if bs["domain"] not in existing_domains:
+                bs_now = _now()
+                bs_source = {
+                    "source_id": uuid.uuid4(),
+                    "name": bs["domain"],
+                    "domain": bs["domain"],
+                    "logo_url": None,
+                    "is_credible": 1 if bs["domain"] in KNOWN_CREDIBLE_DOMAINS else 0,
+                    "community_credibility_pct": None,
+                    "total_rounds": 0,
+                    "correctly_voted_rounds": 0,
+                    "created_at": bs_now,
+                    "updated_at": bs_now,
+                }
+                new_sources_batch.append(bs_source)
+                existing_domains[bs["domain"]] = bs_source["source_id"]
+
+            all_back_sources.append({
+                "article_id": article_id,
+                "source_id": existing_domains[bs["domain"]],
+                "citation": bs["url"],
+            })
+
+        print(f"  Scraped: {headline[:80]}")
+        time.sleep(0.5)
+
+    # Step 3: Batch insert
+    print("\nStep 3: Inserting into ClickHouse...")
+    try:
+        if new_sources_batch:
+            insert_sources(client, new_sources_batch)
+            print(f"  Inserted {len(new_sources_batch)} new back-source domains")
+        if scraped_articles:
+            insert_articles(client, scraped_articles)
+            print(f"  Inserted {len(scraped_articles)} articles")
+        if all_back_sources:
+            insert_back_sources(client, all_back_sources)
+            print(f"  Inserted {len(all_back_sources)} back-source links")
+    except Exception as e:
+        print(f"  [ERR] Insert failed: {e}")
+
+    # Summary
+    print(f"\n=== Coconuts COVID Scraper Done ===")
+    print(f"Articles: {len(scraped_articles)}")
+    print(f"Back-sources: {len(all_back_sources)}")
+
+    try:
+        for table in ("sources", "articles", "article_back_sources"):
+            result = client.query(f"SELECT count() FROM {table}")
+            print(f"  {table}: {result.result_rows[0][0]} rows")
+    except Exception as e:
+        print(f"  [WARN] Verification query failed: {e}")
+
+    client.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Scrape news sites into ClickHouse")
-    parser.add_argument("--limit", type=int, default=ARTICLES_PER_SITE,
-                        help="Articles per site (default: 5)")
-    parser.add_argument("--sites", nargs="*",
-                        help="Filter to specific site names or domains")
+    subparsers = parser.add_subparsers(dest="command")
+
+    # Default: scrape all sites
+    all_parser = subparsers.add_parser("all", help="Scrape all configured sites")
+    all_parser.add_argument("--limit", type=int, default=ARTICLES_PER_SITE)
+    all_parser.add_argument("--sites", nargs="*")
+
+    # Micronews Singapore
+    mn_parser = subparsers.add_parser("micronews-sg", help="Scrape Singapore articles from Micronews")
+    mn_parser.add_argument("--limit", type=int, default=25)
+
+    # Coconuts Singapore COVID satire
+    cc_parser = subparsers.add_parser("coconuts-covid", help="Scrape COVID satire from Coconuts Singapore")
+    cc_parser.add_argument("--limit", type=int, default=30)
+
     args = parser.parse_args()
-    scrape_all(articles_per_site=args.limit, site_filter=args.sites)
+
+    if args.command == "micronews-sg":
+        scrape_micronews_singapore(limit=args.limit)
+    elif args.command == "coconuts-covid":
+        scrape_coconuts_covid(limit=args.limit)
+    else:
+        scrape_all(
+            articles_per_site=getattr(args, "limit", ARTICLES_PER_SITE),
+            site_filter=getattr(args, "sites", None),
+        )
