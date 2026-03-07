@@ -7,8 +7,8 @@ import { UserProvider } from "@/lib/user-context";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: Infinity,
-      retry: false,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+      retry: 1,
       refetchOnWindowFocus: false,
     },
   },

@@ -1,5 +1,5 @@
 export { queryKeys } from "./keys";
-export { api } from "./api";
+export { api, http } from "./api";
 export { useArticles, useArticle, useArticlesByTopic } from "./articles";
 export {
   useRounds,
@@ -18,3 +18,4 @@ export {
   useMapPublishers,
   useSectorConfig,
 } from "./reference";
+export { usePlaceVote, usePostComment, useUpvoteComment } from "./mutations";
