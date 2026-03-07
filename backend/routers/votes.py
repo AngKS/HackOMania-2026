@@ -12,10 +12,13 @@ from ..services import vote_service
 router = APIRouter(prefix="/rounds", tags=["rounds"])
 
 
+MAX_CREDITS_STAKED = 10_000
+
+
 class PlaceVoteBody(BaseModel):
     user_id: UUID
     vote_choice: CredibilityVote
-    credits_staked: int = Field(gt=0)
+    credits_staked: int = Field(gt=0, le=MAX_CREDITS_STAKED)
 
 
 class CreateRoundBody(BaseModel):
@@ -86,9 +89,13 @@ async def stream_round_updates(round_id: UUID, request: Request):
         raise HTTPException(status_code=404, detail="Round not found")
 
     async def event_generator():
+        iterations = 0
         async for data in vote_service.stream_round_updates(client, round_id):
             if await request.is_disconnected():
                 break
             yield {"event": "round_update", "data": data}
+            iterations += 1
+            if iterations >= 600:  # 600 × 3s = 30 min max
+                break
 
     return EventSourceResponse(event_generator())

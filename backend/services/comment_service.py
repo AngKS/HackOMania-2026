@@ -75,6 +75,19 @@ def add_comment(
     ``username`` is resolved via a query against ``users FINAL`` so the
     response always reflects the current display name.
     """
+    # Validate parent comment exists and belongs to the same article
+    if parent_comment_id is not None:
+        parent_result = client.query(
+            "SELECT article_id FROM comments FINAL "
+            "WHERE comment_id = {cid:UUID}",
+            parameters={"cid": str(parent_comment_id)},
+        )
+        if not parent_result.result_rows:
+            raise ValueError("Parent comment not found")
+        parent_article = parent_result.result_rows[0][0]
+        if str(parent_article) != str(article_id):
+            raise ValueError("Parent comment belongs to a different article")
+
     comment_id = uuid.uuid4()
     now = datetime.now(timezone.utc)
 

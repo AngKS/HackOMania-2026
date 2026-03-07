@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
 
@@ -15,22 +15,51 @@ logger = logging.getLogger("truthstake")
 _tracer = get_tracer(__name__)
 
 
-async def _auto_close_rounds(app: FastAPI):
-    """Background task: polls for expired open rounds and auto-settles them."""
+async def _auto_close_and_settle(app: FastAPI):
+    """Background task: two-phase round lifecycle.
+
+    Phase 1 — close expired open rounds (no more votes accepted).
+    Phase 2 — settle rounds that have been closed for at least 5 seconds
+              (grace period for in-flight votes to land).
+    """
+    GRACE_SECONDS = 5
     while True:
         try:
             client = app.state.ch_client
+            now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+
             with _tracer.start_as_current_span("auto_close_rounds.check"):
-                result = client.query(
+                # Phase 1: close expired open rounds
+                open_result = client.query(
                     "SELECT round_id FROM rounds FINAL "
                     "WHERE status = 'open' AND closes_at <= {now:DateTime64(3)}",
-                    parameters={
-                        "now": datetime.now(timezone.utc).strftime(
-                            "%Y-%m-%d %H:%M:%S.%f"
-                        )[:-3]
-                    },
+                    parameters={"now": now_str},
                 )
-                for row in result.result_rows:
+                for row in open_result.result_rows:
+                    round_id = row[0]
+                    try:
+                        settlement_service.close_round(client, round_id)
+                        logger.info(
+                            "Round auto-closed",
+                            extra={"round_id": str(round_id)},
+                        )
+                    except ValueError as e:
+                        logger.warning(
+                            "Auto-close skipped",
+                            extra={"round_id": str(round_id), "reason": str(e)},
+                        )
+
+                # Phase 2: settle rounds closed for > GRACE_SECONDS
+                grace_str = (
+                    datetime.now(timezone.utc)
+                    - timedelta(seconds=GRACE_SECONDS)
+                ).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+                closed_result = client.query(
+                    "SELECT round_id FROM rounds FINAL "
+                    "WHERE status = 'closed' AND updated_at <= {cutoff:DateTime64(3)}",
+                    parameters={"cutoff": grace_str},
+                )
+                for row in closed_result.result_rows:
                     round_id = row[0]
                     try:
                         settlement_service.settle_round(client, round_id)
@@ -60,7 +89,7 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.error("Failed to connect to ClickHouse", exc_info=True)
 
-    task = asyncio.create_task(_auto_close_rounds(app))
+    task = asyncio.create_task(_auto_close_and_settle(app))
 
     yield
 
