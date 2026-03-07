@@ -55,6 +55,7 @@ class Source(BaseModel):
     total_rounds: int = 0
     correctly_voted_rounds: int = 0
     created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
 
 
 class Article(BaseModel):
@@ -106,6 +107,7 @@ class Round(BaseModel):
     not_credible_credits: int = 0
     settled_at: datetime | None = None
     created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
 
 
 class Vote(BaseModel):
@@ -118,6 +120,7 @@ class Vote(BaseModel):
     payout_received: int | None = None
     is_correct: bool | None = None
     voted_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
 
 
 class Comment(BaseModel):
