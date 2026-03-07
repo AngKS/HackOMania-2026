@@ -18,6 +18,7 @@ GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 JWT_SECRET = os.getenv("JWT_SECRET", "truthstake-dev-secret")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRY_HOURS = 24
+DEFAULT_USER_CREDITS = int(os.getenv("DEFAULT_USER_CREDITS", "100"))
 
 # Namespace for deterministic UUID5 from Google sub
 _GOOGLE_NS = uuid.UUID("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
@@ -77,16 +78,17 @@ def upsert_user(client: Client, idinfo: dict) -> User:
             created_at=existing["created_at"], updated_at=now,
         )
 
-    # New user — insert with 100 starting credits
+    # New user — insert with default starting credits
     client.insert("users", [[
-        user_id, sub, name, email, picture, 100, now, now,
+        user_id, sub, name, email, picture, DEFAULT_USER_CREDITS, now, now,
     ]], column_names=[
         "user_id", "google_sub", "username", "email", "picture_url",
         "credits", "created_at", "updated_at",
     ])
     return User(
         user_id=user_id, google_sub=sub, username=name, email=email,
-        picture_url=picture, credits=100, created_at=now, updated_at=now,
+        picture_url=picture, credits=DEFAULT_USER_CREDITS,
+        created_at=now, updated_at=now,
     )
 
 
