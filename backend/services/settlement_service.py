@@ -1,17 +1,35 @@
 from __future__ import annotations
 
+import time
 import uuid
 from datetime import datetime, timezone
 from uuid import UUID
 
 from clickhouse_connect.driver import Client
 
+from ..observability import get_tracer, settlement_duration_histogram, settlements_total
 from ..schemas import TxReason
+
+_tracer = get_tracer(__name__)
 
 
 # ── Settlement ───────────────────────────────────────────────────────
 
 def settle_round(client: Client, round_id: UUID) -> dict:
+    start = time.monotonic()
+    with _tracer.start_as_current_span("settlement.settle_round") as span:
+        span.set_attribute("round_id", str(round_id))
+        result = _settle_round_inner(client, round_id, span)
+        span.set_attribute("result", result["result"])
+        span.set_attribute("total_pool", result["total_pool"])
+        span.set_attribute("winners", result["winners"])
+        span.set_attribute("losers", result["losers"])
+    settlements_total.add(1, {"result": result["result"]})
+    settlement_duration_histogram.record(time.monotonic() - start)
+    return result
+
+
+def _settle_round_inner(client, round_id, span) -> dict:
     # 1. Fetch round
     rnd_result = client.query(
         "SELECT * FROM rounds FINAL WHERE round_id = {id:UUID}",
