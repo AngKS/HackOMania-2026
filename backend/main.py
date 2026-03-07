@@ -3,19 +3,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import clickhouse
-from . import models  # noqa: F401 — registers all tables on Base.metadata
-from .database import Base, engine
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    print("Database tables created.")
-
     try:
         app.state.ch_client = clickhouse.get_clickhouse_client()
         clickhouse.setup_clickhouse_tables(app.state.ch_client)
-        print("Successfully connected to ClickHouse!")
+        print("Connected to ClickHouse — all tables created.")
     except Exception as e:
         print(f"Failed to connect to ClickHouse: {e}")
 
