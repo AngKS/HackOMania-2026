@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/lib/user-context";
-import { PUBLISHERS, LANGUAGES } from "@/lib/data/fake";
+import { usePublishers, useLanguages } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -37,9 +37,6 @@ const TOPIC_OPTIONS = [
   { id: "arts", label: "Arts", emoji: "🎨" },
 ] as const;
 
-const SG_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "sg");
-const INTL_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "international");
-
 const CHIP_COLORS = [
   { bg: "#C2724A15", border: "#C2724A40", text: "#C2724A" },
   { bg: "#0D948815", border: "#0D948840", text: "#0D9488" },
@@ -52,6 +49,10 @@ type Tab = "language" | "topics" | "publishers";
 export default function PreferencesPage() {
   const router = useRouter();
   const { user, updatePreferences } = useUser();
+  const { data: PUBLISHERS = [] } = usePublishers();
+  const { data: LANGUAGES = [] } = useLanguages();
+  const SG_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "sg");
+  const INTL_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "international");
 
   const [activeTab, setActiveTab] = useState<Tab>("language");
   const [selectedLang, setSelectedLang] = useState(user.language ?? "en");

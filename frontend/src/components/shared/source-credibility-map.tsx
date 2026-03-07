@@ -2,12 +2,8 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Search, X } from "lucide-react";
-import {
-  MAP_PUBLISHERS,
-  SECTOR_CONFIG,
-  type MapSector,
-  type MapPublisher,
-} from "@/lib/data/fake";
+import { useMapPublishers, useSectorConfig } from "@/lib/queries";
+import type { MapSector, MapPublisher } from "@/lib/data/fake";
 
 // ── Bubble packing helpers ────────────────────────────────────────────────────
 
@@ -107,14 +103,16 @@ function SectorPanel({
   highlightedId,
   onBubbleClick,
   seedBase,
+  sectorConfig,
 }: {
   sector: MapSector;
   publishers: MapPublisher[];
   highlightedId: string | null;
   onBubbleClick: (pub: MapPublisher) => void;
   seedBase: number;
+  sectorConfig: Record<MapSector, { label: string; color: string; bgColor: string }>;
 }) {
-  const config = SECTOR_CONFIG[sector];
+  const config = sectorConfig[sector];
   const packed = packBubbles(publishers, PANEL_W, PANEL_H, seedBase);
 
   return (
@@ -230,12 +228,16 @@ function SectorPanel({
 // ── Main component ─────────────────────────────────────────────────────────────
 
 export default function SourceCredibilityMap() {
+  const { data: MAP_PUBLISHERS = [] } = useMapPublishers();
+  const { data: SECTOR_CONFIG } = useSectorConfig();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [highlightedSector, setHighlightedSector] = useState<MapSector | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const sectorRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  if (!SECTOR_CONFIG) return null;
 
   const sectors = Object.keys(SECTOR_CONFIG) as MapSector[];
 
@@ -429,6 +431,7 @@ export default function SourceCredibilityMap() {
                 highlightedId={highlightedId}
                 onBubbleClick={handleSelectPublisher}
                 seedBase={(si + 1) * 6271}
+                sectorConfig={SECTOR_CONFIG}
               />
             </div>
           );

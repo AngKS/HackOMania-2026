@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { PUBLISHERS, LANGUAGES } from "@/lib/data/fake";
 import { useUser } from "@/lib/user-context";
+import { usePublishers, useLanguages } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { ArrowRight, CircleCheck, Newspaper, Globe } from "lucide-react";
 
@@ -30,9 +30,6 @@ const TOPIC_OPTIONS = [
   { id: "arts", label: "Arts", emoji: "\uD83C\uDFA8" },
 ] as const;
 
-const SG_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "sg");
-const INTL_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "international");
-
 const SELECTED_COLORS = [
   { bg: "#C2724A15", border: "#C2724A40", text: "#C2724A" },
   { bg: "#0D948815", border: "#0D948840", text: "#0D9488" },
@@ -43,6 +40,10 @@ const SELECTED_COLORS = [
 export default function OnboardingPage() {
   const router = useRouter();
   const { user, completeOnboarding } = useUser();
+  const { data: PUBLISHERS = [] } = usePublishers();
+  const { data: LANGUAGES = [] } = useLanguages();
+  const SG_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "sg");
+  const INTL_PUBLISHERS = PUBLISHERS.filter((p) => p.region === "international");
   const [step, setStep] = useState<Step>(0);
   const [selectedLang, setSelectedLang] = useState("en");
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set());

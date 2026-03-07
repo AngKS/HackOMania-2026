@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import { CreditDisplay } from "@/components/shared/credit-display";
 import { CountdownTimer } from "@/components/shared/countdown-timer";
 import {
-  CURRENT_USER,
   getArticlesForTopic,
   getRoundForArticle,
 } from "@/lib/data/fake";
@@ -16,10 +15,6 @@ import { Clock, Coins, Globe } from "lucide-react";
 import { useUser } from "@/lib/user-context";
 
 const FIXED_TABS: Topic[] = ["trending", "breaking"];
-const USER_TABS: Topic[] = CURRENT_USER.topics.filter(
-  (t) => !FIXED_TABS.includes(t)
-);
-const ALL_TABS = [...FIXED_TABS, ...USER_TABS];
 
 export default function TopicsPage() {
   return (
@@ -53,6 +48,10 @@ function CommunityVoteBar({ crediblePct }: { crediblePct: number }) {
 function TopicsContent() {
   const { user } = useUser();
   const searchParams = useSearchParams();
+  const userTabs = (user.topics as Topic[]).filter(
+    (t) => !FIXED_TABS.includes(t)
+  );
+  const ALL_TABS = [...FIXED_TABS, ...userTabs];
   const initialTopic = (searchParams.get("t") as Topic) || "trending";
   const [activeTopic, setActiveTopic] = useState<Topic>(
     ALL_TABS.includes(initialTopic) ? initialTopic : "trending"
@@ -121,7 +120,7 @@ function TopicsContent() {
                 : 50;
 
             return (
-              <Link key={article.article_id} href={`/article/${article.article_id}`}>
+              <Link key={article.article_id} href="/vote">
                 <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3 hover:bg-[#FAFAF9] transition-colors cursor-pointer">
                   {/* Topic + status */}
                   <div className="flex items-center gap-2">

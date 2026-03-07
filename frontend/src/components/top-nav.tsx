@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, Vote, BarChart3, Wallet } from "lucide-react";
+import { Home, LayoutGrid, BarChart3, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/topics", label: "Topics", icon: LayoutGrid },
-  { href: "/vote", label: "Vote", icon: Vote },
   { href: "/results", label: "Results", icon: BarChart3 },
   { href: "/portfolio", label: "Portfolio", icon: Wallet },
 ] as const;

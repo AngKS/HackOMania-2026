@@ -35,18 +35,12 @@ import {
   Plus,
 } from "lucide-react";
 import {
-  ARTICLES,
-  ROUNDS,
-  CURRENT_USER,
-  getCommentsForArticle,
-} from "@/lib/data/fake";
+  useArticles,
+  useRounds,
+  useCurrentUser,
+  useCommentsForArticle,
+} from "@/lib/queries";
 import { TOPIC_LABELS } from "@/lib/schemas";
-
-/* ── Static data ── */
-const article = ARTICLES[0];
-const round = ROUNDS[0];
-const comments = getCommentsForArticle(article.article_id);
-const paragraphs = article.article_text.split("\n\n");
 
 type SourceInfo = {
   sourceId: string;
@@ -212,6 +206,15 @@ function timeAgo(d: string) {
    MAIN PAGE
    ═══════════════════════════════════════════════════════════════ */
 export default function VotePage() {
+  const { data: ARTICLES = [] } = useArticles();
+  const { data: ROUNDS = [] } = useRounds();
+  const { data: CURRENT_USER } = useCurrentUser();
+
+  const article = ARTICLES[0];
+  const round = ROUNDS[0];
+  const { data: comments = [] } = useCommentsForArticle(article?.article_id);
+  const paragraphs = article?.article_text.split("\n\n") ?? [];
+
   const [phase, setPhase] = useState<Phase>("article");
   const [stakeAmount, setStakeAmount] = useState(50);
   const [selectedVote, setSelectedVote] = useState<"credible" | "not_credible" | null>(null);
@@ -220,7 +223,9 @@ export default function VotePage() {
   const [activeSourceIdx, setActiveSourceIdx] = useState(0);
   const [detailTab, setDetailTab] = useState<"article" | "publisher">("publisher");
   const [commentFilter, setCommentFilter] = useState<"today" | "week" | "month">("today");
-  const countdown = useCountdown(round.closes_at);
+  const countdown = useCountdown(round?.closes_at ?? "");
+
+  if (!article || !round || !CURRENT_USER) return null;
 
   const articleRef = useRef<HTMLDivElement>(null);
   const sourcesRef = useRef<HTMLDivElement>(null);

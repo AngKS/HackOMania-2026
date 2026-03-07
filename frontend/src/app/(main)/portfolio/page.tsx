@@ -7,7 +7,7 @@ import {
   XAxis,
   ResponsiveContainer,
 } from "recharts";
-import { CURRENT_USER } from "@/lib/data/fake";
+import { useCurrentUser } from "@/lib/queries";
 import {
   Coins,
   TrendingUp,
@@ -128,8 +128,11 @@ const STAT_CARDS = [
 ];
 
 export default function PortfolioPage() {
+  const { data: CURRENT_USER } = useCurrentUser();
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [chartPeriod, setChartPeriod] = useState<"1W" | "1M" | "All">("1M");
+
+  if (!CURRENT_USER) return null;
 
   return (
     <div className="min-h-screen bg-[#FAFAF9]">

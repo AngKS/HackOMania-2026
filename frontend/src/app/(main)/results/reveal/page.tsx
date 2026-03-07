@@ -22,8 +22,8 @@ import {
   getArticle,
   getSource,
   getUserVote,
-  CURRENT_USER,
 } from "@/lib/data/fake";
+import { useUser } from "@/lib/user-context";
 import {
   playWhoosh,
   playPop,
@@ -93,15 +93,26 @@ function StepDots({ total, active }: { total: number; active: number }) {
   );
 }
 
-function Header() {
+function Header({ onSkip }: { onSkip?: () => void }) {
+  const { user } = useUser();
   return (
     <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
       <span className="text-2xl font-bold text-[#292524] tracking-tight">TruthStake</span>
-      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
-        <Coins className="w-4 h-4 text-[#C2724A]" />
-        <span className="font-credit text-sm font-bold text-[#292524]">
-          {CURRENT_USER.credits.toLocaleString()}
-        </span>
+      <div className="flex items-center gap-3">
+        {onSkip && (
+          <button
+            onClick={onSkip}
+            className="px-3 py-1.5 rounded-full text-xs font-medium text-[#78716C] hover:text-[#292524] hover:bg-[#F1F1F1] transition-colors"
+          >
+            Skip
+          </button>
+        )}
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
+          <Coins className="w-4 h-4 text-[#C2724A]" />
+          <span className="font-credit text-sm font-bold text-[#292524]">
+            {user.credits.toLocaleString()}
+          </span>
+        </div>
       </div>
     </header>
   );
@@ -800,6 +811,7 @@ export default function ResultsRevealPage() {
   const featuredRound = userRounds[0];
 
   const handleBackToResults = useCallback(() => {
+    sessionStorage.setItem("truthstake_reveal_seen", "1");
     router.push("/results");
   }, [router]);
 
@@ -808,9 +820,11 @@ export default function ResultsRevealPage() {
     return null;
   }
 
+  const showSkip = step === "conclude" || step === "reveal";
+
   return (
     <div className="min-h-screen bg-[#FAFAF9] flex flex-col">
-      <Header />
+      <Header onSkip={showSkip ? handleBackToResults : undefined} />
       {step === "conclude" && (
         <ConcludeScreen onStart={() => { playWhoosh(); setStep("reveal"); }} />
       )}

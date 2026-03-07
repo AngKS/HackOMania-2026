@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useCallback, useEffect } from "react";
+import { useRef, useState, useCallback, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,12 +10,11 @@ import { CountdownTimer } from "@/components/shared/countdown-timer";
 import { OddsBar } from "@/components/shared/odds-bar";
 import { CreditDisplay } from "@/components/shared/credit-display";
 import {
-  CURRENT_USER,
-  getArticle,
-  getActiveRounds,
-  getRecentComments,
-  getCommentsForArticle,
-} from "@/lib/data/fake";
+  useActiveRounds,
+  useArticles,
+  useRecentComments,
+  useCommentsForArticle,
+} from "@/lib/queries";
 import { TOPIC_LABELS, VOTE_CHOICE_CONFIG, type Topic, type VoteChoice } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import {
@@ -31,34 +30,41 @@ import {
 } from "lucide-react";
 import { useUser } from "@/lib/user-context";
 
-// Hero picks: top articles matching user interests
-const heroRounds = getActiveRounds()
-  .filter((r) => {
-    const article = getArticle(r.article_id);
-    return article && CURRENT_USER.topics.includes(article.topic);
-  })
-  .slice(0, 5);
-
-// Feed: grouped by user's topics
-const feedGroups = CURRENT_USER.topics
-  .map((topic) => ({
-    topic,
-    rounds: getActiveRounds().filter((r) => {
-      const article = getArticle(r.article_id);
-      return article?.topic === topic;
-    }),
-  }))
-  .filter((g) => g.rounds.length > 0);
-
-// Recent community comments
-const recentComments = getRecentComments(6);
-
 export default function HomePage() {
   const { user } = useUser();
+  const { data: activeRounds = [] } = useActiveRounds();
+  const { data: articles = [] } = useArticles();
+  const { data: recentComments = [] } = useRecentComments(6);
+
+  const articleMap = useMemo(() => new Map(articles.map(a => [a.article_id, a])), [articles]);
+
+  const heroRounds = useMemo(() =>
+    activeRounds
+      .filter((r) => {
+        const article = articleMap.get(r.article_id);
+        return article && user.topics.includes(article.topic);
+      })
+      .slice(0, 5),
+    [activeRounds, articleMap, user.topics]
+  );
+
+  const feedGroups = useMemo(() =>
+    (user.topics as Topic[])
+      .map((topic) => ({
+        topic,
+        rounds: activeRounds.filter((r) => {
+          const article = articleMap.get(r.article_id);
+          return article?.topic === topic;
+        }),
+      }))
+      .filter((g) => g.rounds.length > 0),
+    [activeRounds, articleMap, user.topics]
+  );
+
   const [heroIndex, setHeroIndex] = useState(0);
   const activeHeroRound = heroRounds[heroIndex];
   const heroArticle = activeHeroRound
-    ? getArticle(activeHeroRound.article_id)
+    ? articleMap.get(activeHeroRound.article_id) ?? null
     : null;
 
   // Swipe handling
@@ -98,9 +104,8 @@ export default function HomePage() {
     heroIndex < heroRounds.length - 1 && setHeroIndex((i) => i + 1);
 
   // Comments for the hero article
-  const heroComments = heroArticle
-    ? getCommentsForArticle(heroArticle.article_id).slice(0, 2)
-    : [];
+  const { data: heroArticleComments = [] } = useCommentsForArticle(heroArticle?.article_id);
+  const heroComments = heroArticleComments.slice(0, 2);
 
   return (
     <div className="space-y-6">
@@ -165,7 +170,7 @@ export default function HomePage() {
                 </span>
                 <span className="flex items-center gap-1">
                   <MessageSquare className="h-3 w-3" />
-                  {getCommentsForArticle(heroArticle.article_id).length} comments
+                  {heroArticleComments.length} comments
                 </span>
               </div>
 
@@ -183,7 +188,7 @@ export default function HomePage() {
                   return (
                     <Link
                       key={choice}
-                      href={`/article/${heroArticle.article_id}`}
+                      href={"/vote"}
                       className={cn(
                         "shrink-0 flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-all hover:scale-[1.02]",
                         config.bgColor,
@@ -199,7 +204,7 @@ export default function HomePage() {
               </div>
 
               {/* CTA */}
-              <Link href={`/article/${heroArticle.article_id}`}>
+              <Link href={"/vote"}>
                 <Button size="sm" className="font-semibold mt-1">
                   Read & Vote
                   <ChevronRight className="ml-1 h-3 w-3" />
@@ -278,11 +283,11 @@ export default function HomePage() {
         </div>
         <div className="space-y-2">
           {recentComments.slice(0, 4).map((comment) => {
-            const article = getArticle(comment.article_id);
+            const article = articleMap.get(comment.article_id);
             return (
               <Link
                 key={comment.comment_id}
-                href={`/article/${comment.article_id}`}
+                href={"/vote"}
               >
                 <Card className="p-3 border-[#E7E5E4] bg-white hover:bg-[#FAFAF9] transition-colors cursor-pointer">
                   <div className="flex items-start gap-3">
@@ -344,7 +349,7 @@ export default function HomePage() {
 
             <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
               {rounds.map((round) => {
-                const article = getArticle(round.article_id);
+                const article = articleMap.get(round.article_id);
                 if (!article) return null;
                 return (
                   <ArticleCard
@@ -362,13 +367,13 @@ export default function HomePage() {
         <div className="space-y-3">
           <h3 className="font-headline text-lg font-semibold">Explore More</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            {getActiveRounds()
+            {activeRounds
               .filter((r) => {
-                const a = getArticle(r.article_id);
-                return a && !CURRENT_USER.topics.includes(a.topic);
+                const a = articleMap.get(r.article_id);
+                return a && !user.topics.includes(a.topic);
               })
               .map((round) => {
-                const article = getArticle(round.article_id);
+                const article = articleMap.get(round.article_id);
                 if (!article) return null;
                 return (
                   <ArticleCard
@@ -407,10 +412,11 @@ function ArticleCard({
   };
   wide?: boolean;
 }) {
-  const commentCount = getCommentsForArticle(article.article_id).length;
+  const { data: articleComments = [] } = useCommentsForArticle(article.article_id);
+  const commentCount = articleComments.length;
 
   return (
-    <Link href={`/article/${article.article_id}`}>
+    <Link href={"/vote"}>
       <Card
         className={cn(
           "p-4 space-y-2.5 hover:bg-[#FAFAF9] transition-colors cursor-pointer border-[#E7E5E4] bg-white",
