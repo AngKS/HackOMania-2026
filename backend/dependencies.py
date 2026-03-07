@@ -1,13 +1,22 @@
 from __future__ import annotations
 
+import os
 import uuid
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .services import auth_service
 
 _bearer_scheme = HTTPBearer()
+
+ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "truthstake-admin-dev-key")
+
+
+async def require_admin(x_admin_key: str = Header(...)) -> str:
+    if x_admin_key != ADMIN_API_KEY:
+        raise HTTPException(status_code=403, detail="Invalid admin key")
+    return x_admin_key
 
 
 async def get_current_user_id(

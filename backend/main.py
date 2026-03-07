@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from . import clickhouse
 from .instrumented_client import InstrumentedClickHouseClient
 from .observability import get_tracer, init_telemetry, shutdown_telemetry
-from .routers import analytics, articles, auth, comments, settlement, summary, users, votes
+from .routers import admin, analytics, articles, auth, comments, settlement, summary, users, votes
 from .services import settlement_service
 
 logger = logging.getLogger("truthstake")
@@ -101,6 +101,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Truth Exchange API", lifespan=lifespan)
+app.include_router(admin.router)
 app.include_router(auth.router)
 app.include_router(articles.router)
 app.include_router(analytics.router)
