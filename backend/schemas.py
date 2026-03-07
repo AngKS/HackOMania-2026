@@ -64,6 +64,8 @@ class Article(BaseModel):
     article_text: str
     article_url: str | None = None
     source_id: uuid.UUID
+    source: str = ""
+    tags: list[str] = []
     is_synthetic: bool = False
     published_date: datetime | None = None
     created_at: datetime = Field(default_factory=_now)
