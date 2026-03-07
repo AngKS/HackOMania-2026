@@ -2,20 +2,33 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getArticle, getRoundForArticle, getSource, SOURCES } from "@/lib/data/fake";
-import { cn } from "@/lib/utils";
+import { getArticle, getRoundForArticle, getSource, SOURCES, getCommentsForArticle } from "@/lib/data/fake";
 import {
   ArrowLeft,
   Clock,
   Lock,
   MessageSquare,
   ShieldQuestion,
+  ThumbsUp,
+  Send,
 } from "lucide-react";
 import { CountdownTimer } from "@/components/shared/countdown-timer";
+import { useUser } from "@/lib/user-context";
+import type { Comment } from "@/lib/schemas";
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
 
 export default function ArticleViewPage() {
   const params = useParams();
   const router = useRouter();
+  const { user } = useUser();
   const articleId = params.id as string;
   const article = getArticle(articleId);
   const round = article ? getRoundForArticle(article.article_id) : null;
@@ -23,6 +36,44 @@ export default function ArticleViewPage() {
 
   const [canVote, setCanVote] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+
+  // Comments state — load from fake data and allow local additions
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [upvotedIds, setUpvotedIds] = useState<Set<string>>(new Set());
+  const [commentText, setCommentText] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setComments(getCommentsForArticle(articleId));
+  }, [articleId]);
+
+  function handleUpvote(commentId: string) {
+    if (upvotedIds.has(commentId)) return;
+    setUpvotedIds((prev) => new Set(prev).add(commentId));
+    setComments((prev) =>
+      prev.map((c) =>
+        c.comment_id === commentId ? { ...c, upvotes: c.upvotes + 1 } : c
+      )
+    );
+  }
+
+  function handleSubmitComment() {
+    const trimmed = commentText.trim();
+    if (!trimmed) return;
+    setIsSubmitting(true);
+    const newComment: Comment = {
+      comment_id: `local-${Date.now()}`,
+      article_id: articleId,
+      user_id: "local-user",
+      username: user.username || "you",
+      content: trimmed,
+      upvotes: 0,
+      created_at: new Date().toISOString(),
+    };
+    setComments((prev) => [newComment, ...prev]);
+    setCommentText("");
+    setTimeout(() => setIsSubmitting(false), 300);
+  }
 
   // Pick some "back sources" to show when settled
   const isSettled = round?.status === "settled";
@@ -166,6 +217,100 @@ export default function ArticleViewPage() {
             Ready to stake your verdict?
           </p>
         )}
+
+        {/* ── Comments Section ── */}
+        <div className="mt-8 space-y-4">
+          {/* Section header */}
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-[#78716C]" />
+            <h2 className="text-sm font-bold text-[#292524]">
+              Discussion
+            </h2>
+            {comments.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[#F1F1F1] font-credit text-[11px] font-semibold text-[#78716C]">
+                {comments.length}
+              </span>
+            )}
+          </div>
+
+          {/* Compose box */}
+          <div className="rounded-xl border border-[#E7E5E4] bg-white overflow-hidden">
+            <textarea
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              placeholder="Share your analysis…"
+              rows={3}
+              className="w-full px-4 pt-3 pb-2 text-sm text-[#292524] placeholder:text-[#A8A29E] bg-transparent resize-none outline-none"
+            />
+            <div className="flex items-center justify-between px-3 pb-2.5">
+              <span className={`font-credit text-[10px] ${commentText.length > 280 ? "text-[#C2724A]" : "text-[#A8A29E]"}`}>
+                {commentText.length}/280
+              </span>
+              <button
+                onClick={handleSubmitComment}
+                disabled={!commentText.trim() || commentText.length > 280 || isSubmitting}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C2724A] text-white text-[12px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+              >
+                <Send className="h-3 w-3" />
+                Post
+              </button>
+            </div>
+          </div>
+
+          {/* Comment list */}
+          {comments.length === 0 ? (
+            <p className="text-center text-xs text-[#A8A29E] py-6">
+              No comments yet. Be the first to share your analysis.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {comments.map((comment) => {
+                const hasUpvoted = upvotedIds.has(comment.comment_id);
+                return (
+                  <div
+                    key={comment.comment_id}
+                    className="rounded-xl border border-[#E7E5E4] bg-white p-4 space-y-2"
+                  >
+                    {/* Author row */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#C2724A] to-[#B8935A] flex items-center justify-center shrink-0">
+                          <span className="font-credit text-[9px] font-bold text-white">
+                            {comment.username.slice(0, 2).toUpperCase()}
+                          </span>
+                        </div>
+                        <span className="text-[12px] font-semibold text-[#292524]">
+                          {comment.username}
+                        </span>
+                      </div>
+                      <span className="font-credit text-[10px] text-[#A8A29E]">
+                        {timeAgo(comment.created_at)}
+                      </span>
+                    </div>
+
+                    {/* Content */}
+                    <p className="text-[13px] leading-relaxed text-[#292524]/85">
+                      {comment.content}
+                    </p>
+
+                    {/* Upvote */}
+                    <button
+                      onClick={() => handleUpvote(comment.comment_id)}
+                      className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
+                        hasUpvoted
+                          ? "text-[#C2724A]"
+                          : "text-[#A8A29E] hover:text-[#78716C]"
+                      }`}
+                    >
+                      <ThumbsUp className={`h-3.5 w-3.5 ${hasUpvoted ? "fill-[#C2724A]" : ""}`} />
+                      <span className="font-credit">{comment.upvotes}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </article>
 
       {/* Fixed bottom CTA */}

@@ -22,7 +22,6 @@ import {
   getArticle,
   getSource,
   getUserVote,
-  CURRENT_USER,
 } from "@/lib/data/fake";
 import {
   playWhoosh,
@@ -36,6 +35,7 @@ import {
   playTick,
 } from "@/lib/sounds";
 import type { Round, Vote, VoteChoice } from "@/lib/schemas";
+import { useUser } from "@/lib/user-context";
 
 // ── Helpers ──
 
@@ -94,13 +94,14 @@ function StepDots({ total, active }: { total: number; active: number }) {
 }
 
 function Header() {
+  const { user } = useUser();
   return (
     <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
       <span className="text-2xl font-bold text-[#292524] tracking-tight">TruthStake</span>
       <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
         <Coins className="w-4 h-4 text-[#C2724A]" />
         <span className="font-credit text-sm font-bold text-[#292524]">
-          {CURRENT_USER.credits.toLocaleString()}
+          {user.credits.toLocaleString()}
         </span>
       </div>
     </header>

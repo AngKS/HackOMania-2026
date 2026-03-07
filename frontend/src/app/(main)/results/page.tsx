@@ -8,9 +8,11 @@ import {
   getArticle,
   getSource,
   getUserVote,
-  CURRENT_USER,
+  PUBLISHERS,
 } from "@/lib/data/fake";
 import type { Round } from "@/lib/schemas";
+import { useUser } from "@/lib/user-context";
+import SourceCredibilityMap from "@/components/shared/source-credibility-map";
 
 type Tab = "round" | "publisher" | "sector";
 
@@ -286,6 +288,7 @@ function OtherRoundCard({ round }: { round: Round }) {
 
 export default function ResultsPage() {
   const router = useRouter();
+  const { user } = useUser();
   const [tab, setTab] = useState<Tab>("round");
   const settledRounds = getSettledRounds();
 
@@ -316,7 +319,7 @@ export default function ResultsPage() {
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
           <Coins className="w-4 h-4 text-[#C2724A]" />
           <span className="font-credit text-sm font-bold text-[#292524]">
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </span>
         </div>
       </header>
@@ -344,40 +347,114 @@ export default function ResultsPage() {
           ))}
         </div>
 
-        {/* Your Results */}
-        {userRounds.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-[#292524]">
-                Your Results
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#C2724A]/10 font-credit text-xs font-semibold text-[#C2724A]">
-                {userRounds.length}
-              </span>
-            </div>
-            {userRounds.map((round) => (
-              <YourResultCard key={round.round_id} round={round} />
-            ))}
-          </div>
+        {/* ── Round tab ── */}
+        {tab === "round" && (
+          <>
+            {/* Your Results */}
+            {userRounds.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-[#292524]">
+                    Your Results
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#C2724A]/10 font-credit text-xs font-semibold text-[#C2724A]">
+                    {userRounds.length}
+                  </span>
+                </div>
+                {userRounds.map((round) => (
+                  <YourResultCard key={round.round_id} round={round} />
+                ))}
+              </div>
+            )}
+
+            {/* Other Rounds */}
+            {otherRounds.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-base font-bold text-[#292524]">
+                  Other Rounds
+                </h2>
+                {otherRounds.map((round) => (
+                  <OtherRoundCard key={round.round_id} round={round} />
+                ))}
+              </div>
+            )}
+
+            {settledRounds.length === 0 && (
+              <div className="py-20 text-center">
+                <p className="text-sm text-[#A8A29E]">
+                  No settled rounds yet. Check back later!
+                </p>
+              </div>
+            )}
+          </>
         )}
 
-        {/* Other Rounds */}
-        {otherRounds.length > 0 && (
+        {/* ── Publisher tab ── */}
+        {tab === "publisher" && (
           <div className="space-y-3">
-            <h2 className="text-base font-bold text-[#292524]">
-              Other Rounds
-            </h2>
-            {otherRounds.map((round) => (
-              <OtherRoundCard key={round.round_id} round={round} />
-            ))}
-          </div>
-        )}
-
-        {settledRounds.length === 0 && (
-          <div className="py-20 text-center">
-            <p className="text-sm text-[#A8A29E]">
-              No settled rounds yet. Check back later!
+            <p className="font-credit text-[10px] font-semibold tracking-[1px] text-[#78716C]">
+              PUBLISHER CREDIBILITY
             </p>
+            {PUBLISHERS.slice().sort((a, b) => b.credibility - a.credibility).map((pub) => {
+              const isHigh = pub.credibility >= 75;
+              const isMid = pub.credibility >= 50 && pub.credibility < 75;
+              const barColor = isHigh ? "#0D9488" : isMid ? "#B8935A" : "#C2724A";
+              return (
+                <div
+                  key={pub.id}
+                  className="rounded-xl bg-white border border-[#E7E5E4] p-4 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-[#292524]">{pub.name}</p>
+                      <p className="font-credit text-[10px] text-[#A8A29E] capitalize mt-0.5">
+                        {pub.sector.replace(/_/g, " ")}
+                      </p>
+                    </div>
+                    <span
+                      className="font-credit text-lg font-bold"
+                      style={{ color: barColor }}
+                    >
+                      {pub.credibility}%
+                    </span>
+                  </div>
+                  {/* Credibility bar */}
+                  <div className="h-1.5 rounded-full bg-[#F1F1F1] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${pub.credibility}%`, backgroundColor: barColor }}
+                    />
+                  </div>
+                  {/* Badge */}
+                  <div className="flex items-center gap-1.5">
+                    {isHigh ? (
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+                    ) : (
+                      <ShieldX className="w-3.5 h-3.5 text-[#C2724A]" />
+                    )}
+                    <span
+                      className="font-credit text-[10px] font-semibold"
+                      style={{ color: barColor }}
+                    >
+                      {isHigh ? "High Credibility" : isMid ? "Mixed" : "Low Credibility"}
+                    </span>
+                    <span className="font-credit text-[10px] text-[#A8A29E] ml-auto">
+                      {pub.region === "sg" ? "Singapore" : "International"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ── Sector tab ── */}
+        {tab === "sector" && (
+          <div className="space-y-3">
+            <p className="font-credit text-[10px] font-semibold tracking-[1px] text-[#78716C]">
+              SOURCE CREDIBILITY MAP
+            </p>
+            <SourceCredibilityMap />
           </div>
         )}
       </div>
