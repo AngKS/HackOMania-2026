@@ -69,8 +69,7 @@ def add_comment(
 ) -> dict:
     """Insert a new comment into ClickHouse and return it as a JSON-safe dict.
 
-    The returned dict is used both as the REST response *and* as the SSE
-    broadcast payload, so every value must be JSON-serializable (no raw
+    Every value in the returned dict is JSON-serializable (no raw
     ``uuid.UUID`` or ``datetime`` objects).
 
     ``username`` is resolved via a query against ``users FINAL`` so the
