@@ -18,7 +18,27 @@
       "Bash(npx shadcn@latest init --defaults --force)",
       "Bash(npx shadcn@latest add card badge dialog input separator scroll-area avatar tabs progress --yes)",
       "Bash(npx next:*)",
-      "Bash(rm:*)"
+      "Bash(rm:*)",
+      "WebSearch",
+      "WebFetch(domain:docs.crewai.com)",
+      "WebFetch(domain:signoz.io)",
+      "WebFetch(domain:langfuse.com)",
+      "WebFetch(domain:clickhouse.com)",
+      "WebFetch(domain:pypi.org)",
+      "WebFetch(domain:opentelemetry.io)",
+      "WebFetch(domain:docs.agentops.ai)",
+      "Bash(uv sync:*)",
+      "Bash(uv run:*)",
+      "Bash(nc:*)",
+      "Bash(nslookup:*)",
+      "Bash(curl:*)",
+      "Bash(ping:*)",
+      "Bash(uv add:*)",
+      "WebFetch(domain:newspaper.readthedocs.io)",
+      "Bash(ls:*)",
+      "Skill(firecrawl)",
+      "Bash(FIRECRAWL_API_KEY=fc-test uv run:*)",
+      "Bash(FIRECRAWL_API_KEY=fc-3de74323cb154ceca1395d31a777fdf0 uv run:*)"
     ]
   }
 }
