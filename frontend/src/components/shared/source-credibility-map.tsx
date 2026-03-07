@@ -237,6 +237,17 @@ export default function SourceCredibilityMap() {
   const searchRef = useRef<HTMLDivElement>(null);
   const sectorRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
   if (!SECTOR_CONFIG) return null;
 
   const sectors = Object.keys(SECTOR_CONFIG) as MapSector[];
@@ -290,17 +301,6 @@ export default function SourceCredibilityMap() {
     }, 50);
     setTimeout(() => setHighlightedSector(null), 3500);
   };
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
 
   return (
     <div className="space-y-4">

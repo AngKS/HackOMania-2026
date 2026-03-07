@@ -225,8 +225,6 @@ export default function VotePage() {
   const [commentFilter, setCommentFilter] = useState<"today" | "week" | "month">("today");
   const countdown = useCountdown(round?.closes_at ?? "");
 
-  if (!article || !round || !CURRENT_USER) return null;
-
   const articleRef = useRef<HTMLDivElement>(null);
   const sourcesRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -444,6 +442,8 @@ export default function VotePage() {
     setSelectedVote(choice);
     goToStep(3);
   }, [goToStep]);
+
+  if (!article || !round || !CURRENT_USER) return null;
 
   const credPct = round.total_credits_staked > 0
     ? Math.round((round.credible_credits / round.total_credits_staked) * 100) : 50;
