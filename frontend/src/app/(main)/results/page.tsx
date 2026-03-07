@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Coins, Globe, ShieldCheck, ShieldX, Check } from "lucide-react";
 import {
   getSettledRounds,
@@ -284,8 +285,17 @@ function OtherRoundCard({ round }: { round: Round }) {
 }
 
 export default function ResultsPage() {
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("round");
   const settledRounds = getSettledRounds();
+
+  // Always redirect to reveal flow (no backend yet)
+  useEffect(() => {
+    const hasUserRounds = settledRounds.some((r) => getUserVote(r.round_id) !== undefined);
+    if (hasUserRounds) {
+      router.replace("/results/reveal");
+    }
+  }, [router, settledRounds]);
 
   // Rounds user voted on
   const userRounds = settledRounds.filter(
@@ -311,7 +321,7 @@ export default function ResultsPage() {
         </div>
       </header>
 
-      <div className="px-6 py-4 space-y-5 pb-24">
+      <div className="px-6 py-4 space-y-5 pb-6">
         {/* Title */}
         <h1 className="text-2xl font-bold text-[#292524] tracking-tight">
           Results

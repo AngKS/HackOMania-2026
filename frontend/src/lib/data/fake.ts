@@ -237,6 +237,15 @@ Despite the debunking, the post continues to circulate and has already influence
     image_url: "/images/trending-5g.jpg",
     published_date: hoursAgo(1),
   },
+  {
+    article_id: "a9000000-0000-0000-0000-000000000009",
+    headline: "New Study Links Regular Exercise to Significant Cognitive Improvements in Adults",
+    article_text: `A comprehensive study published in The Lancet has found that adults who engage in at least 150 minutes of moderate exercise per week show measurable improvements in cognitive function, memory retention, and problem-solving abilities.`,
+    source_id: "s4000000-0000-0000-0000-000000000004",
+    topic: "health",
+    image_url: "/images/health-exercise.jpg",
+    published_date: hoursAgo(5),
+  },
 ];
 
 // ── Rounds (market windows) ──
@@ -337,6 +346,18 @@ export const ROUNDS: Round[] = [
     not_credible_credits: 5700,
     tallies: { credible: 1200, mostly_credible: 800, misleading: 2400, not_credible: 3300, satire: 1200 },
   },
+  {
+    round_id: "r9000000-0000-0000-0000-000000000009",
+    article_id: "a9000000-0000-0000-0000-000000000009",
+    opens_at: hoursAgo(8),
+    closes_at: hoursAgo(5),
+    status: "settled",
+    result: "credible",
+    total_credits_staked: 2200,
+    credible_credits: 1800,
+    not_credible_credits: 400,
+    tallies: { credible: 1200, mostly_credible: 600, misleading: 200, not_credible: 150, satire: 50 },
+  },
 ];
 
 // ── User's past votes (for settled rounds) ──
@@ -347,8 +368,8 @@ export const USER_VOTES: Vote[] = [
     article_id: "a7000000-0000-0000-0000-000000000007",
     user_id: "u1000000-0000-0000-0000-000000000001",
     vote_choice: "credible",
-    credits_staked: 50,
-    payout_received: 68,
+    credits_staked: 100,
+    payout_received: 165,
     is_correct: true,
     voted_at: hoursAgo(5),
   },
@@ -358,10 +379,21 @@ export const USER_VOTES: Vote[] = [
     article_id: "a8000000-0000-0000-0000-000000000008",
     user_id: "u1000000-0000-0000-0000-000000000001",
     vote_choice: "credible",
-    credits_staked: 30,
+    credits_staked: 50,
     payout_received: 0,
     is_correct: false,
     voted_at: hoursAgo(4),
+  },
+  {
+    vote_id: "v3000000-0000-0000-0000-000000000003",
+    round_id: "r9000000-0000-0000-0000-000000000009",
+    article_id: "a9000000-0000-0000-0000-000000000009",
+    user_id: "u1000000-0000-0000-0000-000000000001",
+    vote_choice: "credible",
+    credits_staked: 10,
+    payout_received: 37,
+    is_correct: true,
+    voted_at: hoursAgo(7),
   },
 ];
 

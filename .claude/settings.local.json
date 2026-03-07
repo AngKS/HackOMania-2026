@@ -18,7 +18,16 @@
       "Bash(npx shadcn@latest init --defaults --force)",
       "Bash(npx shadcn@latest add card badge dialog input separator scroll-area avatar tabs progress --yes)",
       "Bash(npx next:*)",
-      "Bash(rm:*)"
+      "Bash(rm:*)",
+      "Bash(ls:*)",
+      "Bash(npx tsc:*)",
+      "mcp__plugin_playwright_playwright__browser_navigate",
+      "mcp__plugin_playwright_playwright__browser_take_screenshot",
+      "mcp__plugin_playwright_playwright__browser_click",
+      "mcp__plugin_playwright_playwright__browser_snapshot",
+      "Bash(npm install:*)",
+      "Bash(NEXT_LINT_DISABLED=1 npx next:*)",
+      "mcp__plugin_playwright_playwright__browser_wait_for"
     ]
   }
 }
