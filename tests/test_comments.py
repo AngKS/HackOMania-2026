@@ -1,8 +1,7 @@
-"""Tests for comment_service, SSEManager, and the comments router endpoints."""
+"""Tests for comment_service and the comments router endpoints."""
 
 from __future__ import annotations
 
-import asyncio
 import uuid
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -13,7 +12,6 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.services import comment_service
-from backend.services.sse_manager import SSEManager
 
 
 # ---------------------------------------------------------------------------
@@ -150,8 +148,8 @@ class TestAddComment:
         assert result["parent_comment_id"] == str(PARENT_ID)
 
     def test_returned_dict_is_json_serializable(self):
-        """The dict is used both as REST response and SSE payload — must be
-        serializable without custom encoders."""
+        """The dict is used as the REST response — must be serializable
+        without custom encoders."""
         import json
 
         client = _make_mock_client(user_rows=[("carol",)])
@@ -173,7 +171,6 @@ class TestAddComment:
             content="Hello",
         )
         assert result["username"] == "dave"
-        # Second query call should be the user lookup
         assert client.query.call_count == 1
         query_str = client.query.call_args[0][0]
         assert "users FINAL" in query_str
@@ -187,50 +184,6 @@ class TestAddComment:
             content="Ghost",
         )
         assert result["username"] == ""
-
-
-# ---------------------------------------------------------------------------
-# Unit tests — SSEManager
-# ---------------------------------------------------------------------------
-
-
-class TestSSEManager:
-    @pytest.mark.asyncio
-    async def test_subscribe_and_publish(self):
-        mgr = SSEManager()
-        async with mgr.subscribe("art-1") as queue:
-            await mgr.publish("art-1", {"msg": "hello"})
-            data = queue.get_nowait()
-            assert data == {"msg": "hello"}
-
-    @pytest.mark.asyncio
-    async def test_publish_to_wrong_channel_does_nothing(self):
-        mgr = SSEManager()
-        async with mgr.subscribe("art-1") as queue:
-            await mgr.publish("art-999", {"msg": "nope"})
-            assert queue.empty()
-
-    @pytest.mark.asyncio
-    async def test_multiple_subscribers_receive_same_message(self):
-        mgr = SSEManager()
-        async with mgr.subscribe("art-1") as q1, mgr.subscribe("art-1") as q2:
-            await mgr.publish("art-1", {"msg": "broadcast"})
-            assert q1.get_nowait() == {"msg": "broadcast"}
-            assert q2.get_nowait() == {"msg": "broadcast"}
-
-    @pytest.mark.asyncio
-    async def test_unsubscribe_cleans_up_channel(self):
-        mgr = SSEManager()
-        async with mgr.subscribe("art-1"):
-            assert "art-1" in mgr._channels
-        # After exiting the context, the channel should be gone
-        assert "art-1" not in mgr._channels
-
-    @pytest.mark.asyncio
-    async def test_publish_with_no_subscribers(self):
-        mgr = SSEManager()
-        # Should not raise
-        await mgr.publish("art-1", {"msg": "nobody listening"})
 
 
 # ---------------------------------------------------------------------------
@@ -285,7 +238,6 @@ class TestCommentsEndpoints:
 
     def test_post_comment_returns_201(self, test_client_with_mock):
         client, mock_ch = test_client_with_mock
-        # insert() is a no-op; query() for user lookup returns username
         mock_ch.query.return_value = SimpleNamespace(result_rows=[("alice",)])
 
         resp = client.post(
