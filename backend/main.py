@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI
 
 from . import clickhouse
-from .routers import analytics, articles, auth, comments, settlement, summary, votes
+from .routers import analytics, articles, auth, comments, settlement, summary, users, votes
 from .services import settlement_service
 
 
@@ -62,6 +62,7 @@ app.include_router(comments.router)
 app.include_router(votes.router)
 app.include_router(settlement.router)
 app.include_router(summary.router)
+app.include_router(users.router)
 
 
 @app.get("/system/db-check")
