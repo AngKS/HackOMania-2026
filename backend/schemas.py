@@ -131,6 +131,12 @@ class Comment(BaseModel):
     updated_at: datetime = Field(default_factory=_now)
 
 
+class CommentCreate(BaseModel):
+    user_id: uuid.UUID
+    content: str = Field(..., min_length=1, max_length=5000)
+    parent_comment_id: uuid.UUID | None = None
+
+
 class CommentUpvote(BaseModel):
     comment_id: uuid.UUID
     user_id: uuid.UUID

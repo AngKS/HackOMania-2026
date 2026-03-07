@@ -1,0 +1,10 @@
+"""Root conftest — ensures the project root is on sys.path so that
+``from backend.xxx import yyy`` works regardless of how pytest is invoked.
+"""
+
+import sys
+from pathlib import Path
+
+_root = str(Path(__file__).resolve().parent)
+if _root not in sys.path:
+    sys.path.insert(0, _root)

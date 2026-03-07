@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI
 
 from . import clickhouse
-from .routers import articles, settlement, summary, votes
+from .routers import articles, comments, settlement, summary, votes
 from .services import settlement_service
 
 
@@ -17,7 +17,11 @@ async def _auto_close_rounds(app: FastAPI):
             result = client.query(
                 "SELECT round_id FROM rounds FINAL "
                 "WHERE status = 'open' AND closes_at <= {now:DateTime64(3)}",
-                parameters={"now": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]},
+                parameters={
+                    "now": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[
+                        :-3
+                    ]
+                },
             )
             for row in result.result_rows:
                 round_id = row[0]
@@ -52,6 +56,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Truth Exchange API", lifespan=lifespan)
 app.include_router(articles.router)
+app.include_router(comments.router)
 app.include_router(votes.router)
 app.include_router(settlement.router)
 app.include_router(summary.router)
