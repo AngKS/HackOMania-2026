@@ -61,7 +61,7 @@ After reading an article, the user is directed to a canvas-like page. An animate
 
 #### `VotePanel` (appears when Vote circle is tapped)
 - Bottom sheet / modal overlay
-- Shows current round odds: % credible vs % not credible (visual bar)
+- Shows current round odds: % credible vs % not credible (visua/l bar)
 - Total pool size
 - Two vote buttons: **Credible** | **Not Credible**
 - Stake amount input with increment/decrement controls

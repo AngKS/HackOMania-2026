@@ -1,0 +1,384 @@
+[     185ms] [WARNING] The width(-1) and height(-1) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width. @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[     186ms] [WARNING] The width(-1) and height(-1) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width. @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[  145554ms] [WARNING] The width(-1) and height(-1) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width. @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[  145555ms] [WARNING] The width(-1) and height(-1) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width. @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[  145572ms] [WARNING] The width(-1) and height(-1) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width. @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[  145572ms] [WARNING] The width(-1) and height(-1) of chart should be greater than 0,
+       please check the style of container, or the props width(100%) and height(100%),
+       or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
+       height and width. @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:2297
+[ 1309539ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1309637ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1309708ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1309946ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310077ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310113ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310153ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310234ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310283ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310325ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310365ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310409ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310449ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310490ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310525ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310565ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310597ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127
+[ 1310632ms] [ERROR] ./src/app/(main)/page.tsx:17:1
+Parsing ecmascript source code failed
+  15 |   useCommentsForArticle,
+  16 | } from "@/lib/queries";
+> 17 | =======
+     | ^^^^^^^
+  18 |   CURRENT_USER,
+  19 |   getArticle,
+  20 |   getActiveRounds,
+
+Merge conflict marker encountered.
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127

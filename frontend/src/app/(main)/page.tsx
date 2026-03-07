@@ -1,10 +1,8 @@
 "use client";
 
-import { useRef, useState, useCallback, useEffect } from "react";
+import { useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { TopicChip } from "@/components/shared/topic-chip";
 import { CountdownTimer } from "@/components/shared/countdown-timer";
 import { OddsBar } from "@/components/shared/odds-bar";
@@ -20,13 +18,14 @@ import { TOPIC_LABELS, VOTE_CHOICE_CONFIG, type Topic, type VoteChoice } from "@
 import { cn } from "@/lib/utils";
 import {
   Clock,
+  Coins,
   TrendingUp,
   ChevronRight,
-  ChevronLeft,
-  Flame,
   MessageSquare,
   ThumbsUp,
+  Globe,
 } from "lucide-react";
+import { useUser } from "@/lib/user-context";
 
 // Hero picks: top articles matching user interests
 const heroRounds = getActiveRounds()
@@ -51,6 +50,7 @@ const feedGroups = CURRENT_USER.topics
 const recentComments = getRecentComments(6);
 
 export default function HomePage() {
+  const { user } = useUser();
   const [heroIndex, setHeroIndex] = useState(0);
   const activeHeroRound = heroRounds[heroIndex];
   const heroArticle = activeHeroRound
@@ -101,55 +101,77 @@ export default function HomePage() {
   return (
     <div className="space-y-6">
       {/* ── Top bar ── */}
-      <div className="flex items-center justify-between px-4 pt-5 sm:px-6">
-        <div>
-          <h2 className="text-sm font-bold uppercase tracking-widest text-primary font-headline">
-            TruthStake
-          </h2>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
-            Recommended for you
-          </p>
+      <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+        <span className="text-2xl font-bold text-[#292524] tracking-tight">
+          TruthStake
+        </span>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
+          <Coins className="w-4 h-4 text-[#C2724A]" />
+          <span className="font-credit text-sm font-bold text-[#292524]">
+            {user.credits.toLocaleString()}
+          </span>
         </div>
-        <CreditDisplay amount={CURRENT_USER.credits} size="sm" />
-      </div>
+      </header>
 
       {/* ── Swipeable Hero Banner ── */}
-      <section className="relative">
+      <section className="relative px-4 sm:px-6">
+        <div className="relative overflow-hidden rounded-2xl">
+        {/* Subtle warm glow */}
+        <div
+          className="pointer-events-none absolute inset-0 rounded-2xl"
+          style={{
+            background:
+              "radial-gradient(ellipse 90% 80% at 50% 50%, rgba(194,114,74,0.12) 0%, transparent 70%)",
+            filter: "blur(24px)",
+          }}
+        />
+
         <div
           ref={bannerRef}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          className="relative overflow-hidden rounded-xl mx-4 sm:mx-6 bg-gradient-to-br from-[hsl(45,15%,10%)] via-card to-surface-elevated border border-border"
+          className="relative overflow-hidden rounded-2xl border border-[#E7E5E4] bg-[#FFFCFA] shadow-[0_4px_24px_rgba(194,114,74,0.10),0_1px_4px_rgba(41,37,36,0.04)]"
           style={{
             transform: swiping ? `translateX(${swipeOffset}px)` : undefined,
             transition: swiping ? "none" : "transform 0.3s ease-out",
           }}
         >
+          {/* Inner warm glow */}
+          <div
+            className="pointer-events-none absolute inset-0 rounded-2xl"
+            style={{
+              background:
+                "radial-gradient(ellipse 80% 50% at 80% 0%, rgba(194,114,74,0.10) 0%, transparent 60%), radial-gradient(ellipse 60% 40% at 20% 100%, rgba(184,147,90,0.08) 0%, transparent 50%)",
+            }}
+          />
+
           {heroArticle && activeHeroRound && (
-            <div className="p-5 sm:p-6 space-y-4">
-              {/* Topic + status */}
+            <div className="relative p-5 sm:p-6 space-y-4">
+              {/* Topic + LIVE badge + timer */}
               <div className="flex items-center gap-2">
-                <TopicChip topic={heroArticle.topic} />
-                <Badge
-                  variant="outline"
-                  className="text-[10px] border-primary/30 text-primary"
-                >
+                {/* Topic pill */}
+                <span className="px-3 py-1 rounded-full bg-[#F1EBE5] border border-[#E0C9B8] text-[11px] font-bold tracking-wider text-[#8B5E3C] uppercase">
+                  {heroArticle.topic}
+                </span>
+                {/* Live pill */}
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E7E5E4] text-[11px] font-semibold text-[#292524]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#C2724A] inline-block" />
                   LIVE
-                </Badge>
-                <div className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground">
+                </span>
+                <div className="ml-auto flex items-center gap-1 text-[11px] text-[#78716C]">
                   <Clock className="h-3 w-3" />
                   <CountdownTimer closesAt={activeHeroRound.closes_at} />
                 </div>
               </div>
 
               {/* Headline */}
-              <h1 className="font-headline text-xl sm:text-2xl font-bold leading-tight tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold leading-tight tracking-tight text-[#1C1917]">
                 {heroArticle.headline}
               </h1>
 
               {/* Stats row */}
-              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+              <div className="flex items-center gap-4 text-xs text-[#78716C]">
                 <span className="flex items-center gap-1">
                   <TrendingUp className="h-3 w-3" />
                   <CreditDisplay
@@ -165,83 +187,91 @@ export default function HomePage() {
                 </span>
               </div>
 
-              {/* Vote options with percentages */}
-              <OddsBar tallies={activeHeroRound.tallies} />
+              {/* Community vote label + verdict pills */}
+              <div className="space-y-2">
+                <p className="font-credit text-[10px] font-medium tracking-widest text-[#A8A29E] uppercase">
+                  Community Vote
+                </p>
 
-              {/* Vote option buttons */}
-              <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
-                {(Object.keys(VOTE_CHOICE_CONFIG) as VoteChoice[]).map((choice) => {
-                  const config = VOTE_CHOICE_CONFIG[choice];
+                {/* Verdict pills — Credible / Mostly / Not Credible */}
+                {(() => {
                   const total = Object.values(activeHeroRound.tallies).reduce((s, v) => s + v, 0);
-                  const pct = total > 0
-                    ? Math.round((activeHeroRound.tallies[choice] / total) * 100)
-                    : 0;
+                  const picks: { key: VoteChoice; label: string; bg: string; border: string; text: string }[] = [
+                    { key: "credible",        label: "Credible",     bg: "bg-[#E6FAF8]", border: "border-[#A7D9D4]", text: "text-[#0D9488]" },
+                    { key: "mostly_credible", label: "Mostly",       bg: "bg-[#FDF6EC]", border: "border-[#E0C9A0]", text: "text-[#B8935A]" },
+                    { key: "not_credible",    label: "Not Credible", bg: "bg-[#FEF0EC]", border: "border-[#EAB89A]", text: "text-[#C2724A]" },
+                  ];
                   return (
-                    <Link
-                      key={choice}
-                      href={`/article/${heroArticle.article_id}`}
-                      className={cn(
-                        "shrink-0 flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-all hover:scale-[1.02]",
-                        config.bgColor,
-                        config.borderColor,
-                        config.color
-                      )}
-                    >
-                      <span className="font-credit font-bold">{pct}%</span>
-                      <span>{config.label}</span>
-                    </Link>
+                    <div className="flex gap-2">
+                      {picks.map(({ key, label, bg, border, text }) => {
+                        const pct = total > 0 ? Math.round((activeHeroRound.tallies[key] / total) * 100) : 0;
+                        return (
+                          <span
+                            key={key}
+                            className={cn(
+                              "flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold",
+                              bg, border, text
+                            )}
+                          >
+                            <span className="font-credit font-bold">{pct}%</span>
+                            {label}
+                          </span>
+                        );
+                      })}
+                    </div>
                   );
-                })}
+                })()}
               </div>
 
-              {/* CTA */}
+              {/* CTA button */}
               <Link href={`/article/${heroArticle.article_id}`}>
-                <Button size="sm" className="font-semibold mt-1">
-                  Read & Vote
-                  <ChevronRight className="ml-1 h-3 w-3" />
-                </Button>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C2724A] hover:bg-[#A85D3A] text-white text-sm font-bold transition-colors mt-1"
+                >
+                  Read &amp; Vote
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </Link>
             </div>
           )}
         </div>
-
-        {/* Carousel controls */}
-        <div className="flex items-center justify-center gap-3 mt-3 px-4">
-          <button
-            type="button"
-            onClick={goPrev}
-            disabled={heroIndex === 0}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground disabled:opacity-30 transition-all"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-
-          {/* Dot indicators */}
-          <div className="flex gap-1.5">
-            {heroRounds.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setHeroIndex(i)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  i === heroIndex
-                    ? "w-6 bg-primary"
-                    : "w-1.5 bg-muted-foreground/30"
-                )}
-              />
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={goNext}
-            disabled={heroIndex === heroRounds.length - 1}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground disabled:opacity-30 transition-all"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
         </div>
+
+        {/* Dot indicators (no prev/next arrows — cleaner) */}
+        <div className="flex items-center justify-center gap-1.5 mt-3">
+          {heroRounds.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setHeroIndex(i)}
+              className={cn(
+                "h-1.5 rounded-full transition-all",
+                i === heroIndex ? "w-6 bg-[#C2724A]" : "w-1.5 bg-[#D6D3D1]"
+              )}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* ── Source Credibility Map promo ── */}
+      <section className="px-4 sm:px-6">
+        <Link href="/source-map">
+          <div className="flex items-center gap-4 rounded-2xl bg-white border border-[#E7E5E4] px-5 py-4 shadow-[0_4px_16px_rgba(41,37,36,0.03)] hover:bg-[#FAFAF9] transition-colors cursor-pointer">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0D9488]/10">
+              <Globe className="h-5 w-5 text-[#0D9488]" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-[#292524] leading-tight">
+                Source Credibility Map
+              </p>
+              <p className="text-xs text-[#78716C] mt-0.5">
+                Explore publisher reliability across sectors
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-[#A8A29E] shrink-0" />
+          </div>
+        </Link>
       </section>
 
       {/* ── Community Pulse ── */}
@@ -260,7 +290,7 @@ export default function HomePage() {
                 key={comment.comment_id}
                 href={`/article/${comment.article_id}`}
               >
-                <Card className="p-3 border-border hover:bg-surface-elevated transition-colors cursor-pointer">
+                <Card className="p-3 border-[#E7E5E4] bg-white hover:bg-[#FAFAF9] transition-colors cursor-pointer">
                   <div className="flex items-start gap-3">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold uppercase">
                       {comment.username.slice(0, 2)}
@@ -389,19 +419,16 @@ function ArticleCard({
     <Link href={`/article/${article.article_id}`}>
       <Card
         className={cn(
-          "p-4 space-y-2.5 hover:bg-surface-elevated transition-colors cursor-pointer border-border",
+          "p-4 space-y-2.5 hover:bg-[#FAFAF9] transition-colors cursor-pointer border-[#E7E5E4] bg-white",
           wide ? "w-full" : "w-[280px] shrink-0"
         )}
       >
         <div className="flex items-center gap-2">
           <TopicChip topic={article.topic} />
           {round.status === "open" && (
-            <Badge
-              variant="outline"
-              className="text-[10px] border-primary/30 text-primary"
-            >
+            <span className="px-2 py-0.5 rounded-full border border-[#C2724A]/30 text-[10px] font-semibold text-[#C2724A]">
               OPEN
-            </Badge>
+            </span>
           )}
         </div>
         <p className="font-headline text-sm font-semibold leading-snug line-clamp-2">

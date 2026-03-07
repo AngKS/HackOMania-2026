@@ -1,0 +1,24 @@
+[   20279ms] [ERROR] ./src/app/(main)/page.tsx:263:17
+Parsing ecmascript source code failed
+  261 |           ))}
+  262 |         </div>
+> 263 |       </section>
+      |                 ^
+> 264 |
+      | ^
+> 265 |       {/* ── Source Credibility Map promo ── */}
+      | ^^^^^^^
+  266 |       <section className="px-4 sm:px-6">
+  267 |         <Link href="/source-map">
+  268 |           <div className="flex items-center gap-4 rounded-2xl bg-white border border-[#E7E5E4] px-5 py-4 shadow-[0_4px_16px_rgba(41,37,36,0.03)] hover:bg-[#FAFAF9] transition-colors cursor-pointer">
+
+Expected '</', got 'jsx text'
+
+Import traces:
+  Client Component Browser:
+    ./src/app/(main)/page.tsx [Client Component Browser]
+    ./src/app/(main)/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./src/app/(main)/page.tsx [Client Component SSR]
+    ./src/app/(main)/page.tsx [Server Component] @ http://localhost:3000/_next/static/chunks/node_modules_next_dist_f3530cac._.js:3127

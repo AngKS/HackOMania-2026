@@ -11,7 +11,7 @@ import {
   AreaChart,
   Area,
 } from "recharts";
-import { getCommentsForArticle } from "@/lib/data/fake";
+import { useCommentsForArticle } from "@/lib/queries";
 import { ArrowUp, Globe, Shield, BarChart3, TrendingUp } from "lucide-react";
 
 const VOTING_HISTORY = [
@@ -46,7 +46,7 @@ interface Props {
 
 export function SourcePanel({ articleId }: Props) {
   const [tab, setTab] = useState<"graph" | "credibility">("graph");
-  const comments = getCommentsForArticle(articleId);
+  const { data: comments = [] } = useCommentsForArticle(articleId);
 
   return (
     <div className="w-full rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)]">

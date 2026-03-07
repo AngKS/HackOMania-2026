@@ -3,29 +3,18 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { TopicChip } from "@/components/shared/topic-chip";
-import { CountdownTimer } from "@/components/shared/countdown-timer";
-import { OddsBar } from "@/components/shared/odds-bar";
 import { CreditDisplay } from "@/components/shared/credit-display";
+import { CountdownTimer } from "@/components/shared/countdown-timer";
 import {
-  ARTICLES,
-  ROUNDS,
-  CURRENT_USER,
   getArticlesForTopic,
   getRoundForArticle,
 } from "@/lib/data/fake";
 import { TOPIC_LABELS, type Topic } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
-import { Clock, TrendingUp, Flame } from "lucide-react";
+import { Clock, Coins, Globe } from "lucide-react";
+import { useUser } from "@/lib/user-context";
 
-// Fixed first 3 + user preference topics
-const FIXED_TABS: Topic[] = ["trending", "breaking", "news"];
-const USER_TABS: Topic[] = CURRENT_USER.topics.filter(
-  (t) => !FIXED_TABS.includes(t)
-);
-const ALL_TABS = [...FIXED_TABS, ...USER_TABS];
+const FIXED_TABS: Topic[] = ["trending", "breaking"];
 
 export default function TopicsPage() {
   return (
@@ -35,8 +24,34 @@ export default function TopicsPage() {
   );
 }
 
+function CommunityVoteBar({ crediblePct }: { crediblePct: number }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
+        COMMUNITY VOTE
+      </p>
+      <div className="flex rounded overflow-hidden bg-[#F1F1F1] h-6">
+        <div
+          className="flex items-center justify-center bg-[#C2724A] transition-all"
+          style={{ width: `${crediblePct}%` }}
+        >
+          <span className="font-credit text-[10px] font-semibold text-white">
+            {crediblePct}% Credible
+          </span>
+        </div>
+        <div className="flex items-center justify-center flex-1" />
+      </div>
+    </div>
+  );
+}
+
 function TopicsContent() {
+  const { user } = useUser();
   const searchParams = useSearchParams();
+  const userTabs = (user.topics as Topic[]).filter(
+    (t) => !FIXED_TABS.includes(t)
+  );
+  const ALL_TABS = [...FIXED_TABS, ...userTabs];
   const initialTopic = (searchParams.get("t") as Topic) || "trending";
   const [activeTopic, setActiveTopic] = useState<Topic>(
     ALL_TABS.includes(initialTopic) ? initialTopic : "trending"
@@ -45,39 +60,52 @@ function TopicsContent() {
   const articles = getArticlesForTopic(activeTopic);
 
   return (
-    <div className="space-y-0">
+    <div className="min-h-screen bg-[#FAFAF9]">
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="px-4 pt-5 pb-2 sm:px-6">
-          <h1 className="font-headline text-2xl font-bold tracking-tight">
-            Topics
-          </h1>
+      <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+        <span className="text-2xl font-bold text-[#292524] tracking-tight">
+          TruthStake
+        </span>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/source-map"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0D9488]/10 text-[#0D9488] hover:bg-[#0D9488]/20 transition-colors"
+            title="Source Credibility Map"
+          >
+            <Globe className="w-4 h-4" />
+          </Link>
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
+            <Coins className="w-4 h-4 text-[#C2724A]" />
+            <span className="font-credit text-sm font-bold text-[#292524]">
+              {user.credits.toLocaleString()}
+            </span>
+          </div>
         </div>
+      </header>
 
-        {/* Tab bar */}
-        <div className="flex gap-1 overflow-x-auto scrollbar-hide px-4 pb-3 sm:px-6">
-          {ALL_TABS.map((topic) => (
-            <button
-              key={topic}
-              type="button"
-              onClick={() => setActiveTopic(topic)}
-              className={cn(
-                "shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-all whitespace-nowrap",
-                activeTopic === topic
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {TOPIC_LABELS[topic]}
-            </button>
-          ))}
-        </div>
+      {/* Topic pills */}
+      <div className="flex gap-2 overflow-x-auto scrollbar-hide px-6 py-3 border-b border-[#E7E5E4]">
+        {ALL_TABS.map((topic) => (
+          <button
+            key={topic}
+            type="button"
+            onClick={() => setActiveTopic(topic)}
+            className={cn(
+              "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all whitespace-nowrap",
+              activeTopic === topic
+                ? "bg-[#C2724A] text-white font-semibold"
+                : "bg-[#F1F1F1] text-[#78716C] hover:bg-[#E7E5E4]"
+            )}
+          >
+            {TOPIC_LABELS[topic]}
+          </button>
+        ))}
       </div>
 
       {/* Article list */}
-      <div className="px-4 py-4 space-y-4 sm:px-6">
+      <div className="px-6 py-4 space-y-4 pb-24">
         {articles.length === 0 ? (
-          <div className="py-20 text-center text-muted-foreground text-sm">
+          <div className="py-20 text-center text-[#A8A29E] text-sm">
             No articles in this topic yet.
           </div>
         ) : (
@@ -85,57 +113,49 @@ function TopicsContent() {
             const round = getRoundForArticle(article.article_id);
             if (!round) return null;
 
+            const total = round.total_credits_staked;
+            const crediblePct =
+              total > 0
+                ? Math.round((round.credible_credits / total) * 100)
+                : 50;
+
             return (
-              <Link
-                key={article.article_id}
-                href={`/article/${article.article_id}`}
-              >
-                <Card className="overflow-hidden hover:bg-surface-elevated transition-colors cursor-pointer border-border">
-                  {/* Image placeholder */}
-                  <div className="aspect-[16/7] bg-gradient-to-br from-primary/10 via-muted to-surface-elevated flex items-center justify-center">
-                    <Flame className="h-12 w-12 text-primary/30" />
+              <Link key={article.article_id} href="/vote">
+                <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3 hover:bg-[#FAFAF9] transition-colors cursor-pointer">
+                  {/* Topic + status */}
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[10px] font-bold tracking-wider text-[#C2724A] uppercase">
+                      {article.topic}
+                    </span>
+                    {round.status === "open" && (
+                      <span className="px-2 py-0.5 rounded-md border border-[#C2724A]/30 font-credit text-[10px] font-semibold text-[#C2724A]">
+                        OPEN
+                      </span>
+                    )}
                   </div>
 
-                  <div className="p-4 space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <TopicChip topic={article.topic} />
-                      {round.status === "open" && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] border-primary/30 text-primary"
-                        >
-                          OPEN
-                        </Badge>
-                      )}
-                    </div>
+                  {/* Headline */}
+                  <h2 className="text-lg font-bold text-[#292524] leading-snug tracking-tight">
+                    {article.headline}
+                  </h2>
 
-                    <h2 className="font-headline text-lg font-bold leading-snug">
-                      {article.headline}
-                    </h2>
+                  {/* Description */}
+                  <p className="text-sm text-[#78716C] leading-relaxed line-clamp-3">
+                    {article.article_text.slice(0, 180)}...
+                  </p>
 
-                    <p className="text-sm text-muted-foreground line-clamp-2">
-                      {article.article_text.slice(0, 150)}...
-                    </p>
-
-                    <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        <CountdownTimer closesAt={round.closes_at} />
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <TrendingUp className="h-3 w-3" />
-                        <CreditDisplay
-                          amount={round.total_credits_staked}
-                          size="sm"
-                          showIcon={false}
-                        />{" "}
-                        staked
-                      </span>
-                    </div>
-
-                    <OddsBar tallies={round.tallies} />
+                  {/* Stats row */}
+                  <div className="flex items-center justify-between text-xs text-[#A8A29E] pt-1">
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      <CountdownTimer closesAt={round.closes_at} />
+                    </span>
+                    <CreditDisplay amount={round.total_credits_staked} size="sm" />
                   </div>
-                </Card>
+
+                  {/* Community vote */}
+                  <CommunityVoteBar crediblePct={crediblePct} />
+                </div>
               </Link>
             );
           })

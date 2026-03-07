@@ -18,12 +18,21 @@ function getTimeLeft(closesAt: string) {
 }
 
 export function CountdownTimer({ closesAt, className }: CountdownTimerProps) {
-  const [time, setTime] = useState(getTimeLeft(closesAt));
+  const [time, setTime] = useState<ReturnType<typeof getTimeLeft> | null>(null);
 
   useEffect(() => {
+    setTime(getTimeLeft(closesAt));
     const interval = setInterval(() => setTime(getTimeLeft(closesAt)), 1000);
     return () => clearInterval(interval);
   }, [closesAt]);
+
+  if (!time) {
+    return (
+      <span className={cn("font-credit text-xs text-muted-foreground", className)}>
+        --:--:--
+      </span>
+    );
+  }
 
   if (time.expired) {
     return (

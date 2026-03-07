@@ -1,89 +1,168 @@
 "use client";
 
+import { useState } from "react";
 import {
   AreaChart,
   Area,
   XAxis,
   ResponsiveContainer,
 } from "recharts";
-import {
-  CURRENT_USER,
-  TRANSACTIONS,
-  USER_VOTES,
-  ROUNDS,
-  getArticle,
-} from "@/lib/data/fake";
+import { CURRENT_USER } from "@/lib/data/fake";
+import { useUser } from "@/lib/user-context";
+import { useRouter } from "next/navigation";
 import {
   Coins,
   TrendingUp,
+  TrendingDown,
   Target,
   Flame,
   Trophy,
-  Zap,
-  ShieldCheck,
-  ShieldX,
+  Award,
+  BarChart3,
+  Percent,
+  Calculator,
+  LogOut,
+  LogIn,
 } from "lucide-react";
 
-// Computed stats
-const totalStaked = TRANSACTIONS.filter((t) => t.reason === "STAKE").reduce(
-  (sum, t) => sum + Math.abs(t.amount),
-  0
-);
-const totalWon = TRANSACTIONS.filter((t) => t.reason === "WIN").reduce(
-  (sum, t) => sum + t.amount,
-  0
-);
-const correctVotes = USER_VOTES.filter((v) => v.is_correct === true).length;
-const totalVotes = USER_VOTES.length;
-const winRate =
-  totalVotes > 0 ? Math.round((correctVotes / totalVotes) * 100) : 0;
-const netPnl = totalWon - totalStaked;
+// ── Portfolio demo stats ──
+const stats = {
+  winRate: 68,
+  totalBets: 47,
+  wins: 32,
+  losses: 15,
+  currentStreak: 5,
+  bestStreak: 9,
+  totalStaked: 4780,
+  totalWon: 2480,
+  totalLost: 2160,
+  netProfit: 320,
+  roi: 6.7,
+  avgBet: 102,
+};
 
-// P&L chart data
+// ── P&L chart data ──
 const PNL_DATA = [
-  { label: "Feb", value: 0 },
-  { label: "W1", value: 20 },
-  { label: "W2", value: -10 },
-  { label: "W3", value: 35 },
-  { label: "Mar 1", value: 50 },
-  { label: "W4", value: 30 },
-  { label: "Mar 7", value: netPnl > 0 ? netPnl : 18 },
+  { label: "Feb 7", value: 0 },
+  { label: "Feb 14", value: 60 },
+  { label: "Feb 21", value: 140 },
+  { label: "Mar 1", value: 230 },
+  { label: "Mar 7", value: 320 },
 ];
 
-// Bet history from user votes
-const betHistory = USER_VOTES.map((vote) => {
-  const round = ROUNDS.find((r) => r.round_id === vote.round_id);
-  const article = round ? getArticle(round.article_id) : undefined;
-  return { vote, round, article };
-}).filter((b) => b.article);
+// ── Bet history ──
+const BET_HISTORY = [
+  {
+    id: "1",
+    headline: "Tech Giant Reports Record AI Revenue",
+    isWin: true,
+    choice: "Credible",
+    source: "WSJ",
+    timeAgo: "2h ago",
+    staked: 100,
+    payout: 165,
+  },
+  {
+    id: "2",
+    headline: "Viral Video Shows New Species in Amazon",
+    isWin: false,
+    choice: "Credible",
+    source: "DailyBuzz",
+    timeAgo: "5h ago",
+    staked: 200,
+    payout: 0,
+  },
+  {
+    id: "3",
+    headline: "Central Bank Raises Interest Rates to 5.5%",
+    isWin: true,
+    choice: "Not Credible",
+    source: "Reuters",
+    timeAgo: "1d ago",
+    staked: 75,
+    payout: 130,
+  },
+];
+
+type Tab = "stats" | "profit" | "history";
+
+const STAT_CARDS = [
+  {
+    label: "WIN RATE",
+    value: `${stats.winRate}%`,
+    color: "#0D9488",
+    valueColor: "#0D9488",
+    icon: Target,
+  },
+  {
+    label: "TOTAL BETS",
+    value: stats.totalBets.toString(),
+    color: "#C2724A",
+    valueColor: "#292524",
+    icon: BarChart3,
+  },
+  {
+    label: "WINS / LOSSES",
+    value: `${stats.wins} / ${stats.losses}`,
+    color: "#0D9488",
+    valueColor: "#292524",
+    icon: Trophy,
+  },
+  {
+    label: "CURRENT STREAK",
+    value: stats.currentStreak.toString(),
+    color: "#C2724A",
+    valueColor: "#C2724A",
+    icon: Flame,
+  },
+  {
+    label: "TOTAL STAKED",
+    value: stats.totalStaked.toLocaleString(),
+    color: "#B8935A",
+    valueColor: "#292524",
+    icon: Coins,
+  },
+  {
+    label: "BEST STREAK",
+    value: stats.bestStreak.toString(),
+    color: "#B8935A",
+    valueColor: "#B8935A",
+    icon: Award,
+  },
+];
 
 export default function PortfolioPage() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<Tab>("stats");
+  const [chartPeriod, setChartPeriod] = useState<"1W" | "1M" | "All">("1M");
+  const { user, logout } = useUser();
+
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
       {/* Header */}
       <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
-        <span className="text-2xl font-bold text-[#292524] tracking-tight">
+        <span className="text-2xl font-bold text-[#292524] tracking-tight" style={{ fontFamily: "DM Sans, sans-serif" }}>
           TruthStake
         </span>
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
           <Coins className="w-4 h-4 text-[#C2724A]" />
           <span className="font-credit text-sm font-bold text-[#292524]">
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </span>
         </div>
       </header>
 
-      <div className="px-6 py-4 space-y-5 pb-24">
-        {/* Profile header */}
+      <div className="px-6 py-5 space-y-5 pb-6">
+        {/* Profile */}
         <div className="flex items-center gap-3.5">
           <div className="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-[#C2724A] to-[#B8935A] flex items-center justify-center">
-            <span className="text-xl font-bold text-white">
-              {CURRENT_USER.username.slice(0, 2).toUpperCase()}
+            <span className="text-xl font-bold text-white" style={{ fontFamily: "DM Sans, sans-serif" }}>
+              {user.username.slice(0, 2).toUpperCase()}
             </span>
           </div>
           <div>
-            <h2 className="text-lg font-bold text-[#292524]">
-              {CURRENT_USER.username}
+            <h2 className="text-lg font-bold text-[#292524]" style={{ fontFamily: "DM Sans, sans-serif" }}>
+              {user.username}
             </h2>
             <p className="font-credit text-[11px] text-[#A8A29E]">
               Joined Jan 2026
@@ -91,186 +170,342 @@ export default function PortfolioPage() {
           </div>
         </div>
 
+        {/* Log in / Log out */}
+        {user.isLoggedIn ? (
+          <button
+            onClick={() => { logout(); router.push("/login"); }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E7E5E4] bg-white px-4 py-3 text-sm font-semibold text-[#C2724A] hover:bg-[#C2724A]/5 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            Log Out
+          </button>
+        ) : (
+          <button
+            onClick={() => router.push("/login")}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2724A] px-4 py-3 text-sm font-bold text-white hover:bg-[#A85D3A] transition-colors"
+          >
+            <LogIn className="w-4 h-4" />
+            Log In
+          </button>
+        )}
+
         {/* Balance Card */}
-        <div className="rounded-[20px] bg-gradient-to-br from-[#C2724A] to-[#B8935A] p-6 shadow-[0_8px_24px_rgba(194,114,74,0.2)]">
+        <div className="rounded-[20px] bg-gradient-to-br from-[#C2724A] to-[#B8935A] p-6 shadow-[0_8px_24px_rgba(194,114,74,0.125)]">
           <p className="font-credit text-xs font-medium tracking-wider text-white/80">
             CREDIT BALANCE
           </p>
-          <p className="font-credit text-5xl font-bold text-white mt-1 tracking-tighter leading-none">
-            {CURRENT_USER.credits.toLocaleString()}
+          <p className="font-credit text-5xl font-bold text-white mt-1 tracking-tighter" style={{ lineHeight: 0.85 }}>
+            {user.credits.toLocaleString()}
           </p>
           <div className="flex gap-4 mt-4">
-            <div>
+            <div className="flex-1">
               <p className="font-credit text-[10px] font-medium tracking-wider text-white/60">
                 WIN RATE
               </p>
               <p className="font-credit text-xl font-bold text-white">
-                {winRate}%
+                {stats.winRate}%
               </p>
             </div>
-            <div>
+            <div className="flex-1">
               <p className="font-credit text-[10px] font-medium tracking-wider text-white/60">
                 TOTAL STAKED
               </p>
               <p className="font-credit text-xl font-bold text-white">
-                {totalStaked.toLocaleString()}
+                {stats.totalStaked.toLocaleString()}
               </p>
             </div>
-            <div>
+            <div className="flex-1">
               <p className="font-credit text-[10px] font-medium tracking-wider text-white/60">
                 NET P/L
               </p>
               <p className="font-credit text-xl font-bold text-white">
-                {netPnl >= 0 ? "+" : ""}
-                {netPnl}
+                +{stats.netProfit}
               </p>
             </div>
           </div>
         </div>
 
-        {/* P&L Chart */}
-        <div className="rounded-2xl bg-white border border-[#E7E5E4] p-4">
-          <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E] mb-3">
-            CUMULATIVE P&L
-          </p>
-          <div className="relative">
-            <ResponsiveContainer width="100%" height={140}>
-              <AreaChart data={PNL_DATA}>
-                <defs>
-                  <linearGradient id="pnlGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0D9488" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#0D9488" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis
-                  dataKey="label"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#A8A29E", fontSize: 9 }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="#0D9488"
-                  strokeWidth={2}
-                  fill="url(#pnlGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-            <div className="absolute top-6 left-6 flex items-center gap-1">
-              <span className="font-credit text-[13px] font-bold text-[#0D9488]">
-                +{netPnl > 0 ? netPnl : 18} net profit
-              </span>
-              <TrendingUp className="w-4 h-4 text-[#0D9488]" />
-            </div>
-          </div>
+        {/* Tab Switcher */}
+        <div className="flex gap-1 p-1 rounded-xl bg-[#F1F1F1]">
+          {(["stats", "profit", "history"] as Tab[]).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 py-2 rounded-lg text-[13px] transition-all ${
+                activeTab === tab
+                  ? "bg-white font-semibold text-[#292524] shadow-[0_2px_4px_rgba(0,0,0,0.03)]"
+                  : "font-medium text-[#A8A29E]"
+              }`}
+              style={{ fontFamily: "DM Sans, sans-serif" }}
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
         </div>
 
-        {/* Stats Grid */}
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Target className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {winRate}%
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Win Rate</span>
-            </div>
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Flame className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {totalVotes}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Total Bets</span>
-            </div>
+        {/* ─── Stats Tab ─── */}
+        {activeTab === "stats" && (
+          <div className="space-y-2">
+            {[0, 2, 4].map((startIdx) => (
+              <div key={startIdx} className="flex gap-2">
+                {STAT_CARDS.slice(startIdx, startIdx + 2).map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <div
+                      key={card.label}
+                      className="flex-1 flex flex-col items-center gap-2 rounded-[14px] bg-white border border-[#E7E5E4] px-3.5 pt-0 pb-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)] overflow-hidden"
+                    >
+                      {/* Accent bar */}
+                      <div
+                        className="w-full h-[3px] rounded-t-[3px]"
+                        style={{ backgroundColor: card.color }}
+                      />
+                      {/* Icon circle */}
+                      <div
+                        className="w-7 h-7 rounded-full flex items-center justify-center mt-2"
+                        style={{ backgroundColor: card.color + "26" }}
+                      >
+                        <Icon className="w-4 h-4" style={{ color: card.color }} />
+                      </div>
+                      {/* Label */}
+                      <span className="font-credit text-[9px] font-medium tracking-[0.5px] text-[#A8A29E]">
+                        {card.label}
+                      </span>
+                      {/* Value */}
+                      <span
+                        className="font-credit text-[26px] font-bold"
+                        style={{ color: card.valueColor, letterSpacing: -1 }}
+                      >
+                        {card.value}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            <p className="text-[13px] font-medium text-[#78716C] text-center pt-2" style={{ fontFamily: "DM Sans, sans-serif" }}>
+              You are in the top 15% of predictors!
+            </p>
           </div>
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Trophy className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {correctVotes} / {totalVotes - correctVotes}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Wins / Losses</span>
-            </div>
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Zap className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {correctVotes > 0 ? correctVotes : 0}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Streak</span>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Coins className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {totalStaked.toLocaleString()}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Total Staked</span>
-            </div>
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <TrendingUp className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {correctVotes}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Best Streak</span>
-            </div>
-          </div>
-        </div>
+        )}
 
-        {/* Bet History */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-[#292524]">Bet History</h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F1F1F1] font-credit text-xs text-[#78716C]">
-              {betHistory.length}
-            </span>
-          </div>
+        {/* ─── Profit Tab ─── */}
+        {activeTab === "profit" && (
+          <div className="space-y-5">
+            {/* P&L Chart Card */}
+            <div className="rounded-2xl bg-white border border-[#E7E5E4] p-4 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
+              {/* Chart Header */}
+              <div className="flex items-center justify-between mb-2">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-[#292524]" style={{ fontFamily: "DM Sans, sans-serif" }}>
+                    Cumulative P&L
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="font-credit text-xl font-bold text-[#0D9488]">
+                      +{stats.netProfit}
+                    </span>
+                    <span className="font-credit text-xs font-medium text-[#0D9488]">
+                      +{stats.roi}%
+                    </span>
+                  </div>
+                </div>
+                <div className="flex gap-0.5 rounded-lg bg-[#F1F1F1] p-[3px]">
+                  {(["1W", "1M", "All"] as const).map((period) => (
+                    <button
+                      key={period}
+                      onClick={() => setChartPeriod(period)}
+                      className={`px-2.5 py-1 rounded-md text-[10px] font-medium transition-all ${
+                        chartPeriod === period
+                          ? "bg-white text-[#292524] shadow-sm"
+                          : "text-[#A8A29E]"
+                      }`}
+                      style={{ fontFamily: "DM Sans, sans-serif" }}
+                    >
+                      {period}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          {betHistory.map(({ vote, article }) => {
-            const isWin = vote.is_correct === true;
-            return (
+              {/* Chart */}
+              <div className="rounded-xl overflow-hidden bg-[#FAFAF9]">
+                <ResponsiveContainer width="100%" height={150}>
+                  <AreaChart data={PNL_DATA} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="pnlGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#0D9488" stopOpacity={0.15} />
+                        <stop offset="100%" stopColor="#0D9488" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis
+                      dataKey="label"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fill: "#A8A29E", fontSize: 9, fontFamily: "JetBrains Mono" }}
+                      dy={8}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="value"
+                      stroke="#0D9488"
+                      strokeWidth={2.5}
+                      fill="url(#pnlGradient)"
+                      dot={false}
+                      activeDot={{ r: 5, fill: "#0D9488", stroke: "#fff", strokeWidth: 2.5 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Profit Breakdown */}
+            <div className="space-y-3">
+              <p className="font-credit text-[10px] font-semibold tracking-[1px] text-[#78716C]">
+                PROFIT BREAKDOWN
+              </p>
+
+              {/* Total Won / Total Lost */}
+              <div className="flex gap-2">
+                <div className="flex-1 flex flex-col items-center gap-2 rounded-[14px] bg-white border border-[#E7E5E4] px-3.5 pt-0 pb-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)] overflow-hidden">
+                  <div className="w-full h-[3px] rounded-t-[3px] bg-[#0D9488]" />
+                  <div className="w-7 h-7 rounded-full flex items-center justify-center mt-2 bg-[#0D9488]/15">
+                    <TrendingUp className="w-4 h-4 text-[#0D9488]" />
+                  </div>
+                  <span className="font-credit text-[9px] font-medium tracking-[0.5px] text-[#A8A29E]">
+                    TOTAL WON
+                  </span>
+                  <span className="font-credit text-[26px] font-bold text-[#0D9488]" style={{ letterSpacing: -1 }}>
+                    +{stats.totalWon.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex-1 flex flex-col items-center gap-2 rounded-[14px] bg-white border border-[#E7E5E4] px-3.5 pt-0 pb-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)] overflow-hidden">
+                  <div className="w-full h-[3px] rounded-t-[3px] bg-[#C2724A]" />
+                  <div className="w-7 h-7 rounded-full flex items-center justify-center mt-2 bg-[#C2724A]/15">
+                    <TrendingDown className="w-4 h-4 text-[#C2724A]" />
+                  </div>
+                  <span className="font-credit text-[9px] font-medium tracking-[0.5px] text-[#A8A29E]">
+                    TOTAL LOST
+                  </span>
+                  <span className="font-credit text-[26px] font-bold text-[#C2724A]" style={{ letterSpacing: -1 }}>
+                    -{stats.totalLost.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              {/* Net Profit Row */}
+              <div className="flex items-center justify-between rounded-[14px] bg-white border border-[#E7E5E4] px-[18px] py-4 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-full flex items-center justify-center bg-[#0D9488]/10">
+                    <TrendingUp className="w-3 h-3 text-[#0D9488]" />
+                  </div>
+                  <span className="text-sm font-semibold text-[#78716C]" style={{ fontFamily: "DM Sans, sans-serif" }}>
+                    Net Profit
+                  </span>
+                </div>
+                <span className="font-credit text-[22px] font-bold text-[#0D9488]">
+                  +{stats.netProfit}
+                </span>
+              </div>
+
+              {/* ROI / Avg Bet */}
+              <div className="flex gap-2">
+                <div className="flex-1 flex flex-col items-center gap-1 rounded-[14px] bg-white border border-[#E7E5E4] p-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
+                  <div className="w-6 h-6 rounded-full flex items-center justify-center bg-[#B8935A]/13">
+                    <Percent className="w-3 h-3 text-[#B8935A]" />
+                  </div>
+                  <span className="font-credit text-[9px] font-medium tracking-[0.5px] text-[#A8A29E]">
+                    ROI
+                  </span>
+                  <span className="font-credit text-xl font-bold text-[#0D9488]" style={{ letterSpacing: -0.5 }}>
+                    +{stats.roi}%
+                  </span>
+                </div>
+                <div className="flex-1 flex flex-col items-center gap-1 rounded-[14px] bg-white border border-[#E7E5E4] p-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
+                  <div className="w-6 h-6 rounded-full flex items-center justify-center bg-[#C2724A]/13">
+                    <Calculator className="w-3 h-3 text-[#C2724A]" />
+                  </div>
+                  <span className="font-credit text-[9px] font-medium tracking-[0.5px] text-[#A8A29E]">
+                    AVG BET
+                  </span>
+                  <span className="font-credit text-xl font-bold text-[#292524]" style={{ letterSpacing: -0.5 }}>
+                    {stats.avgBet}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ─── History Tab ─── */}
+        {activeTab === "history" && (
+          <div className="space-y-3">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#292524]" style={{ fontFamily: "DM Sans, sans-serif" }}>
+                Bet History
+              </h3>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#F1F1F1] font-credit text-xs text-[#78716C]">
+                {stats.totalBets} bets
+              </span>
+            </div>
+
+            {/* Bet Cards */}
+            {BET_HISTORY.map((bet) => (
               <div
-                key={vote.vote_id}
+                key={bet.id}
                 className="flex items-center gap-3 rounded-xl bg-white border border-[#E7E5E4] px-3.5 py-3"
               >
+                {/* Icon */}
                 <div
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                    isWin ? "bg-[#0D9488]/15" : "bg-[#C2724A]/10"
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    bet.isWin ? "bg-[#0D9488]/13" : "bg-[#C2724A]/8"
                   }`}
                 >
-                  {isWin ? (
-                    <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
+                  {bet.isWin ? (
+                    <TrendingUp className="w-4 h-4 text-[#0D9488]" />
                   ) : (
-                    <ShieldX className="w-4 h-4 text-[#C2724A]" />
+                    <TrendingDown className="w-4 h-4 text-[#C2724A]" />
                   )}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-[#292524] truncate">
-                    {article!.headline}
+
+                {/* Info */}
+                <div className="flex-1 min-w-0 space-y-1">
+                  <p className="text-[13px] font-semibold text-[#292524] truncate" style={{ fontFamily: "DM Sans, sans-serif" }}>
+                    {bet.headline}
                   </p>
-                  <p className="font-credit text-[10px] text-[#A8A29E]">
-                    {vote.vote_choice === "credible"
-                      ? "Credible"
-                      : "Not Credible"}{" "}
-                    &middot; {vote.credits_staked} staked
-                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${
+                        bet.isWin
+                          ? "bg-[#0D9488]/13 text-[#0D9488]"
+                          : "bg-[#C2724A]/10 text-[#C2724A]"
+                      }`}
+                    >
+                      {bet.choice}
+                    </span>
+                    <span className="font-credit text-[9px] text-[#A8A29E]">
+                      {bet.source} &middot; {bet.timeAgo}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-right shrink-0">
+
+                {/* Right */}
+                <div className="text-right shrink-0 space-y-0.5">
+                  <p className="font-credit text-xs font-medium text-[#78716C]">
+                    -{bet.staked}
+                  </p>
                   <p
                     className={`font-credit text-sm font-bold ${
-                      isWin ? "text-[#0D9488]" : "text-[#C2724A]"
+                      bet.isWin ? "text-[#0D9488]" : "text-[#C2724A]"
                     }`}
                   >
-                    {isWin
-                      ? `+${vote.payout_received}`
-                      : `-${vote.credits_staked}`}
+                    {bet.isWin ? `+${bet.payout}` : bet.payout.toString()}
                   </p>
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
