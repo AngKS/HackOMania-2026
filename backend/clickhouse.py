@@ -52,10 +52,7 @@ def _create_transactional_tables(client):
             is_synthetic UInt8 CODEC(T64, ZSTD(1)),
             published_date Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)),
             created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            PROJECTION articles_by_source (
-                SELECT * ORDER BY source_id, created_at
-            )
+            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
         ) ENGINE = ReplacingMergeTree(updated_at)
         PARTITION BY toYYYYMM(created_at)
         ORDER BY article_id
@@ -97,7 +94,6 @@ def _create_transactional_tables(client):
         ) ENGINE = MergeTree()
         PARTITION BY toYYYYMM(created_at)
         ORDER BY (created_at, tx_id)
-        TTL toDateTime(created_at) + INTERVAL 1 YEAR
     """)
 
     client.command("""
@@ -107,19 +103,13 @@ def _create_transactional_tables(client):
             opens_at DateTime64(3) CODEC(Delta, ZSTD(1)),
             closes_at DateTime64(3) CODEC(Delta, ZSTD(1)),
             status LowCardinality(String) DEFAULT 'open' CODEC(ZSTD(1)),
-            result Nullable(LowCardinality(String)) CODEC(ZSTD(1)),
+            result LowCardinality(Nullable(String)) CODEC(ZSTD(1)),
             total_credits_staked UInt32 DEFAULT 0 CODEC(T64, ZSTD(1)),
             credible_credits UInt32 DEFAULT 0 CODEC(T64, ZSTD(1)),
             not_credible_credits UInt32 DEFAULT 0 CODEC(T64, ZSTD(1)),
             settled_at Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)),
             created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            PROJECTION rounds_by_article (
-                SELECT * ORDER BY article_id, created_at
-            ),
-            PROJECTION rounds_by_status (
-                SELECT * ORDER BY status, closes_at
-            )
+            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
         ) ENGINE = ReplacingMergeTree(updated_at)
         PARTITION BY toYYYYMM(created_at)
         ORDER BY round_id
@@ -136,13 +126,7 @@ def _create_transactional_tables(client):
             payout_received Nullable(Int32) CODEC(T64, ZSTD(1)),
             is_correct Nullable(UInt8) CODEC(T64, ZSTD(1)),
             voted_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            PROJECTION votes_by_user (
-                SELECT * ORDER BY user_id, voted_at
-            ),
-            PROJECTION votes_by_round (
-                SELECT * ORDER BY round_id, voted_at
-            )
+            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
         ) ENGINE = ReplacingMergeTree(updated_at)
         PARTITION BY toYYYYMM(voted_at)
         ORDER BY vote_id
@@ -157,10 +141,7 @@ def _create_transactional_tables(client):
             content String CODEC(ZSTD(3)),
             upvotes UInt32 DEFAULT 0 CODEC(T64, ZSTD(1)),
             created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
-            PROJECTION comments_by_article (
-                SELECT * ORDER BY article_id, created_at
-            )
+            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
         ) ENGINE = ReplacingMergeTree(updated_at)
         PARTITION BY toYYYYMM(created_at)
         ORDER BY comment_id

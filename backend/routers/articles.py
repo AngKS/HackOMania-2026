@@ -32,11 +32,29 @@ async def stream_articles(request: Request):
     return EventSourceResponse(event_generator())
 
 
-@router.get("/{article_id}", response_model=Article)
-async def get_article(article_id: UUID, request: Request):
-    """Return a single article by ID."""
+@router.get("/{article_id}")
+async def get_article_details(article_id: UUID, request: Request):
+    """Return full article details: core data + source + chain + credibility."""
     client = request.app.state.ch_client
+    details = article_service.get_article_details(client, article_id)
+    if details is None:
+        raise HTTPException(status_code=404, detail="Article not found")
+    return details
+
+
+@router.get("/{article_id}/stream", response_model=None)
+async def stream_article_updates(article_id: UUID, request: Request):
+    """Stream real-time vote/credibility updates for a specific article."""
+    client = request.app.state.ch_client
+
     article = article_service.get_article_by_id(client, article_id)
     if article is None:
         raise HTTPException(status_code=404, detail="Article not found")
-    return article
+
+    async def event_generator():
+        async for data in article_service.stream_article_updates(client, article_id):
+            if await request.is_disconnected():
+                break
+            yield {"event": "vote_update", "data": data}
+
+    return EventSourceResponse(event_generator())
