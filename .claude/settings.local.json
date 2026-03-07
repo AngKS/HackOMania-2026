@@ -27,7 +27,12 @@
       "mcp__plugin_playwright_playwright__browser_snapshot",
       "Bash(npm install:*)",
       "Bash(NEXT_LINT_DISABLED=1 npx next:*)",
-      "mcp__plugin_playwright_playwright__browser_wait_for"
+      "mcp__plugin_playwright_playwright__browser_wait_for",
+      "Bash(git fetch:*)",
+      "Bash(git checkout:*)",
+      "Bash(git merge:*)",
+      "Bash(git log:*)",
+      "Bash(git push:*)"
     ]
   }
 }
