@@ -15,7 +15,7 @@ import { CountdownTimer } from "@/components/shared/countdown-timer";
 import { OddsBar } from "@/components/shared/odds-bar";
 import { CreditDisplay } from "@/components/shared/credit-display";
 import { TopicChip } from "@/components/shared/topic-chip";
-import { getArticle, getRoundForArticle, CURRENT_USER } from "@/lib/data/fake";
+import { getArticle, getRoundForArticle } from "@/lib/data/fake";
 import { VOTE_CHOICE_CONFIG, type VoteChoice } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import {
@@ -30,6 +30,7 @@ import {
   Coins,
   PartyPopper,
 } from "lucide-react";
+import { useUser } from "@/lib/user-context";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -42,6 +43,7 @@ const VOTE_ICONS: Record<VoteChoice, typeof CheckCircle2> = {
 };
 
 export default function VotePage() {
+  const { user } = useUser();
   const params = useParams();
   const router = useRouter();
   const articleId = params.id as string;
@@ -62,7 +64,7 @@ export default function VotePage() {
   }
 
   const stake = parseInt(stakeAmount) || 0;
-  const isValid = choice !== null && stake > 0 && stake <= CURRENT_USER.credits;
+  const isValid = choice !== null && stake > 0 && stake <= user.credits;
 
   // Calculate potential payout based on selected pool
   const choicePool = choice ? round.tallies[choice] + stake : 0;
@@ -201,7 +203,7 @@ export default function VotePage() {
             <h3 className="text-sm font-semibold">Stake Amount</h3>
             <span className="text-xs text-muted-foreground">
               Balance:{" "}
-              <CreditDisplay amount={CURRENT_USER.credits} size="sm" />
+              <CreditDisplay amount={user.credits} size="sm" />
             </span>
           </div>
 
@@ -210,7 +212,7 @@ export default function VotePage() {
             <Input
               type="number"
               min={1}
-              max={CURRENT_USER.credits}
+              max={user.credits}
               value={stakeAmount}
               onChange={(e) => setStakeAmount(e.target.value)}
               placeholder="Enter credits"
@@ -236,10 +238,10 @@ export default function VotePage() {
             ))}
             <button
               type="button"
-              onClick={() => setStakeAmount(String(CURRENT_USER.credits))}
+              onClick={() => setStakeAmount(String(user.credits))}
               className={cn(
                 "flex-1 rounded-lg border py-2 text-xs font-semibold transition-all",
-                stake === CURRENT_USER.credits
+                stake === user.credits
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
               )}

@@ -1,28 +1,15 @@
 "use client";
 
 import {
-  AreaChart,
-  Area,
-  XAxis,
-  ResponsiveContainer,
-} from "recharts";
-import {
-  CURRENT_USER,
   TRANSACTIONS,
   USER_VOTES,
   ROUNDS,
   getArticle,
 } from "@/lib/data/fake";
-import {
-  Coins,
-  TrendingUp,
-  Target,
-  Flame,
-  Trophy,
-  Zap,
-  ShieldCheck,
-  ShieldX,
-} from "lucide-react";
+import { useUser } from "@/lib/user-context";
+import { Coins, Clock, ShieldCheck, ShieldX, Settings, LogOut, User } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 // Computed stats
 const totalStaked = TRANSACTIONS.filter((t) => t.reason === "STAKE").reduce(
@@ -39,25 +26,36 @@ const winRate =
   totalVotes > 0 ? Math.round((correctVotes / totalVotes) * 100) : 0;
 const netPnl = totalWon - totalStaked;
 
-// P&L chart data
-const PNL_DATA = [
-  { label: "Feb", value: 0 },
-  { label: "W1", value: 20 },
-  { label: "W2", value: -10 },
-  { label: "W3", value: 35 },
-  { label: "Mar 1", value: 50 },
-  { label: "W4", value: 30 },
-  { label: "Mar 7", value: netPnl > 0 ? netPnl : 18 },
-];
+// Active rounds the user could have stakes on — join with user votes
+const activeRounds = ROUNDS.filter((r) => r.status === "open").map((round) => ({
+  round,
+  vote: USER_VOTES.find((v) => v.round_id === round.round_id) ?? null,
+}));
 
-// Bet history from user votes
-const betHistory = USER_VOTES.map((vote) => {
+// Past stakes from user votes
+const pastStakes = USER_VOTES.map((vote) => {
   const round = ROUNDS.find((r) => r.round_id === vote.round_id);
   const article = round ? getArticle(round.article_id) : undefined;
   return { vote, round, article };
 }).filter((b) => b.article);
 
+function timeLeft(closesAt: string): string {
+  const diff = new Date(closesAt).getTime() - Date.now();
+  if (diff <= 0) return "Ended";
+  const hrs = Math.floor(diff / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  return `${hrs}h ${mins}m left`;
+}
+
 export default function PortfolioPage() {
+  const { user, logout } = useUser();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    logout();
+    router.replace("/login");
+  };
+
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
       {/* Header */}
@@ -65,41 +63,55 @@ export default function PortfolioPage() {
         <span className="text-2xl font-bold text-[#292524] tracking-tight">
           TruthStake
         </span>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
-          <Coins className="w-4 h-4 text-[#C2724A]" />
-          <span className="font-credit text-sm font-bold text-[#292524]">
-            {CURRENT_USER.credits.toLocaleString()}
-          </span>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/preferences"
+            className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-[#F1F1F1] transition-colors"
+            title="Preferences"
+          >
+            <Settings className="h-5 w-5 text-[#78716C]" />
+          </Link>
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
+            <Coins className="w-4 h-4 text-[#C2724A]" />
+            <span className="font-credit text-sm font-bold text-[#292524]">
+              {user.credits.toLocaleString()}
+            </span>
+          </div>
         </div>
       </header>
 
       <div className="px-6 py-4 space-y-5 pb-24">
-        {/* Profile header */}
-        <div className="flex items-center gap-3.5">
-          <div className="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-[#C2724A] to-[#B8935A] flex items-center justify-center">
-            <span className="text-xl font-bold text-white">
-              {CURRENT_USER.username.slice(0, 2).toUpperCase()}
-            </span>
+        {/* User Profile Card */}
+        <div className="rounded-2xl bg-white border border-[#E7E5E4] px-5 py-4 flex items-center gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#C2724A]/10 text-[#C2724A] text-lg font-bold uppercase">
+            {user.username ? user.username.slice(0, 2) : <User className="h-5 w-5" />}
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-[#292524]">
-              {CURRENT_USER.username}
-            </h2>
-            <p className="font-credit text-[11px] text-[#A8A29E]">
-              Joined Jan 2026
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-[#292524] truncate">
+              {user.username || "Guest"}
+            </p>
+            <p className="text-xs text-[#A8A29E] mt-0.5">
+              {user.topics.length} topics &middot; {user.publishers.length} publishers
             </p>
           </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E7E5E4] text-xs font-medium text-[#78716C] hover:bg-[#FEF2F2] hover:border-[#C2724A]/30 hover:text-[#C2724A] transition-colors"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Log out
+          </button>
         </div>
-
         {/* Balance Card */}
         <div className="rounded-[20px] bg-gradient-to-br from-[#C2724A] to-[#B8935A] p-6 shadow-[0_8px_24px_rgba(194,114,74,0.2)]">
           <p className="font-credit text-xs font-medium tracking-wider text-white/80">
             CREDIT BALANCE
           </p>
           <p className="font-credit text-5xl font-bold text-white mt-1 tracking-tighter leading-none">
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </p>
-          <div className="flex gap-4 mt-4">
+          <div className="flex gap-6 mt-5">
             <div>
               <p className="font-credit text-[10px] font-medium tracking-wider text-white/60">
                 WIN RATE
@@ -128,144 +140,97 @@ export default function PortfolioPage() {
           </div>
         </div>
 
-        {/* P&L Chart */}
-        <div className="rounded-2xl bg-white border border-[#E7E5E4] p-4">
-          <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E] mb-3">
-            CUMULATIVE P&L
-          </p>
-          <div className="relative">
-            <ResponsiveContainer width="100%" height={140}>
-              <AreaChart data={PNL_DATA}>
-                <defs>
-                  <linearGradient id="pnlGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0D9488" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#0D9488" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis
-                  dataKey="label"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#A8A29E", fontSize: 9 }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="#0D9488"
-                  strokeWidth={2}
-                  fill="url(#pnlGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-            <div className="absolute top-6 left-6 flex items-center gap-1">
-              <span className="font-credit text-[13px] font-bold text-[#0D9488]">
-                +{netPnl > 0 ? netPnl : 18} net profit
-              </span>
-              <TrendingUp className="w-4 h-4 text-[#0D9488]" />
-            </div>
-          </div>
-        </div>
-
-        {/* Stats Grid */}
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Target className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {winRate}%
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Win Rate</span>
-            </div>
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Flame className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {totalVotes}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Total Bets</span>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Trophy className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {correctVotes} / {totalVotes - correctVotes}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Wins / Losses</span>
-            </div>
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Zap className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {correctVotes > 0 ? correctVotes : 0}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Streak</span>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <Coins className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {totalStaked.toLocaleString()}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Total Staked</span>
-            </div>
-            <div className="flex-1 rounded-[14px] bg-[#F1F1F1] p-3.5 flex flex-col items-center gap-1.5">
-              <TrendingUp className="w-5 h-5 text-[#A8A29E]" />
-              <span className="font-credit text-2xl font-bold text-[#292524]">
-                {correctVotes}
-              </span>
-              <span className="text-[10px] text-[#A8A29E]">Best Streak</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bet History */}
+        {/* Active Stakes */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-bold text-[#292524]">Bet History</h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F1F1F1] font-credit text-xs text-[#78716C]">
-              {betHistory.length}
+            <h3 className="text-lg font-bold text-[#292524]">Active Stakes</h3>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#0D9488]/15 font-credit text-xs font-semibold text-[#0D9488]">
+              {activeRounds.length} open
             </span>
           </div>
 
-          {betHistory.map(({ vote, article }) => {
+          {activeRounds.slice(0, 3).map(({ round, vote }) => {
+            const article = getArticle(round.article_id);
+            if (!article) return null;
+            return (
+              <div
+                key={round.round_id}
+                className="rounded-2xl bg-white border border-[#E7E5E4] p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[10px] font-bold tracking-wider text-[#C2724A] uppercase">
+                    {article.topic}
+                  </span>
+                  <span className="flex items-center gap-1 text-xs text-[#A8A29E]">
+                    <Clock className="h-3 w-3" />
+                    {timeLeft(round.closes_at)}
+                  </span>
+                </div>
+                <h4 className="text-sm font-bold text-[#292524] leading-snug">
+                  {article.headline}
+                </h4>
+                <div className="flex items-center justify-between text-xs">
+                  {vote ? (
+                    <>
+                      <span className="text-[#0D9488] font-semibold capitalize">
+                        &bull; {vote.vote_choice.replace("_", " ")}
+                      </span>
+                      <span className="text-[#78716C]">
+                        {vote.credits_staked} credits
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[#A8A29E] italic">No stake placed</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Past Stakes */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold text-[#292524]">Past Stakes</h3>
+            <button className="text-xs font-medium text-[#C2724A]">
+              See all
+            </button>
+          </div>
+
+          {pastStakes.map(({ vote, article }) => {
             const isWin = vote.is_correct === true;
             return (
               <div
                 key={vote.vote_id}
-                className="flex items-center gap-3 rounded-xl bg-white border border-[#E7E5E4] px-3.5 py-3"
+                className="flex items-center gap-3 rounded-xl bg-white border border-[#E7E5E4] px-4 py-3"
               >
-                <div
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                    isWin ? "bg-[#0D9488]/15" : "bg-[#C2724A]/10"
-                  }`}
-                >
-                  {isWin ? (
-                    <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
-                  ) : (
-                    <ShieldX className="w-4 h-4 text-[#C2724A]" />
-                  )}
-                </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-[#292524] truncate">
                     {article!.headline}
                   </p>
-                  <p className="font-credit text-[10px] text-[#A8A29E]">
+                  <p className="font-credit text-[11px] text-[#A8A29E] mt-0.5">
                     {vote.vote_choice === "credible"
                       ? "Credible"
                       : "Not Credible"}{" "}
-                    &middot; {vote.credits_staked} staked
+                    &middot; {vote.credits_staked} credits
                   </p>
                 </div>
-                <div className="text-right shrink-0">
-                  <p
-                    className={`font-credit text-sm font-bold ${
-                      isWin ? "text-[#0D9488]" : "text-[#C2724A]"
-                    }`}
-                  >
-                    {isWin
-                      ? `+${vote.payout_received}`
-                      : `-${vote.credits_staked}`}
-                  </p>
+                <div className="shrink-0 flex items-center gap-1.5">
+                  {isWin ? (
+                    <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0D9488]/15">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+                      <span className="font-credit text-xs font-bold text-[#0D9488]">
+                        +{vote.payout_received}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C2724A]/10">
+                      <ShieldX className="w-3.5 h-3.5 text-[#C2724A]" />
+                      <span className="font-credit text-xs font-bold text-[#C2724A]">
+                        -{vote.credits_staked}
+                      </span>
+                    </span>
+                  )}
                 </div>
               </div>
             );

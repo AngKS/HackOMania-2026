@@ -1,17 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { Coins, Globe, ShieldCheck, ShieldX, Check } from "lucide-react";
+import { Coins, ShieldCheck, ShieldX, Check, Globe } from "lucide-react";
 import {
   getSettledRounds,
   getArticle,
   getSource,
   getUserVote,
-  CURRENT_USER,
 } from "@/lib/data/fake";
 import type { Round } from "@/lib/schemas";
+import { cn } from "@/lib/utils";
+import { useUser } from "@/lib/user-context";
+import SourceCredibilityMap from "@/components/shared/source-credibility-map";
 
-type Tab = "round" | "publisher" | "sector";
+type ViewTab = "recent" | "overall_sector";
+
+
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -203,7 +207,6 @@ function OtherRoundCard({ round }: { round: Round }) {
 
   return (
     <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3">
-      {/* Top row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0D9488]/20">
           <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488]" />
@@ -216,12 +219,10 @@ function OtherRoundCard({ round }: { round: Round }) {
         </span>
       </div>
 
-      {/* Headline */}
       <h3 className="text-base font-bold text-[#292524] leading-snug tracking-tight">
         {article.headline}
       </h3>
 
-      {/* Source row */}
       <div className="flex items-center gap-2 flex-wrap">
         {source && (
           <>
@@ -238,7 +239,6 @@ function OtherRoundCard({ round }: { round: Round }) {
 
       <div className="h-px bg-[#E7E5E4]" />
 
-      {/* Truth row */}
       <div className="flex items-center gap-2">
         {isCredibleResult ? (
           <>
@@ -257,7 +257,6 @@ function OtherRoundCard({ round }: { round: Round }) {
         )}
       </div>
 
-      {/* Round stats */}
       <div className="flex gap-2">
         <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
           <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
@@ -277,21 +276,21 @@ function OtherRoundCard({ round }: { round: Round }) {
         </div>
       </div>
 
-      {/* Community vote bar */}
       <CommunityBar crediblePct={crediblePct} result={round.result} />
     </div>
   );
 }
 
+// ── Main Results Page ──
+
 export default function ResultsPage() {
-  const [tab, setTab] = useState<Tab>("round");
+  const { user } = useUser();
+  const [viewTab, setViewTab] = useState<ViewTab>("recent");
   const settledRounds = getSettledRounds();
 
-  // Rounds user voted on
   const userRounds = settledRounds.filter(
     (r) => getUserVote(r.round_id) !== undefined
   );
-  // Rounds user didn't vote on
   const otherRounds = settledRounds.filter(
     (r) => getUserVote(r.round_id) === undefined
   );
@@ -306,71 +305,87 @@ export default function ResultsPage() {
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
           <Coins className="w-4 h-4 text-[#C2724A]" />
           <span className="font-credit text-sm font-bold text-[#292524]">
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </span>
         </div>
       </header>
 
-      <div className="px-6 py-4 space-y-5 pb-24">
-        {/* Title */}
-        <h1 className="text-2xl font-bold text-[#292524] tracking-tight">
-          Results
-        </h1>
+      {/* View Tabs */}
+      <div className="flex gap-2 px-4 py-3 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+        <button
+          onClick={() => setViewTab("recent")}
+          className={cn(
+            "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all",
+            viewTab === "recent"
+              ? "bg-[#C2724A] text-white font-semibold shadow-sm"
+              : "bg-[#F1F1F1] text-[#78716C] hover:bg-[#E7E5E4]"
+          )}
+        >
+          Recent
+        </button>
+        <button
+          onClick={() => setViewTab("overall_sector")}
+          className={cn(
+            "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all",
+            viewTab === "overall_sector"
+              ? "bg-[#C2724A] text-white font-semibold shadow-sm"
+              : "bg-[#F1F1F1] text-[#78716C] hover:bg-[#E7E5E4]"
+          )}
+        >
+          Overall Sector
+        </button>
+      </div>
 
-        {/* Pill tabs */}
-        <div className="flex rounded-full bg-[#F1F1F1] p-0.5">
-          {(["round", "publisher", "sector"] as Tab[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`flex-1 rounded-full py-2 text-[13px] font-medium transition-all capitalize ${
-                tab === t
-                  ? "bg-white text-[#292524] shadow-sm"
-                  : "text-[#A8A29E]"
-              }`}
-            >
-              {t === "round" ? "Round" : t === "publisher" ? "Publisher" : "Sector"}
-            </button>
-          ))}
-        </div>
+      <div className="px-5 py-4 space-y-5 pb-28">
+        {viewTab === "overall_sector" ? (
+          <SourceCredibilityMap />
+        ) : (
+          <>
+            {/* Title */}
+            <h1 className="text-2xl font-bold text-[#292524] tracking-tight">
+              Recent Results
+            </h1>
 
-        {/* Your Results */}
-        {userRounds.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-[#292524]">
-                Your Results
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#C2724A]/10 font-credit text-xs font-semibold text-[#C2724A]">
-                {userRounds.length}
-              </span>
-            </div>
-            {userRounds.map((round) => (
-              <YourResultCard key={round.round_id} round={round} />
-            ))}
-          </div>
-        )}
+            {/* Your Results */}
+            {userRounds.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-[#292524]">
+                    Your Results
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#C2724A]/10 font-credit text-xs font-semibold text-[#C2724A]">
+                    {userRounds.length}
+                  </span>
+                </div>
+                {userRounds.map((round) => (
+                  <YourResultCard key={round.round_id} round={round} />
+                ))}
+              </div>
+            )}
 
-        {/* Other Rounds */}
-        {otherRounds.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-base font-bold text-[#292524]">
-              Other Rounds
-            </h2>
-            {otherRounds.map((round) => (
-              <OtherRoundCard key={round.round_id} round={round} />
-            ))}
-          </div>
-        )}
+            {/* Other Rounds */}
+            {otherRounds.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-base font-bold text-[#292524]">
+                  Other Rounds
+                </h2>
+                {otherRounds.map((round) => (
+                  <OtherRoundCard key={round.round_id} round={round} />
+                ))}
+              </div>
+            )}
 
-        {settledRounds.length === 0 && (
-          <div className="py-20 text-center">
-            <p className="text-sm text-[#A8A29E]">
-              No settled rounds yet. Check back later!
-            </p>
-          </div>
+            {settledRounds.length === 0 && (
+              <div className="py-20 text-center">
+                <p className="text-sm text-[#A8A29E]">
+                  No settled rounds yet. Check back later!
+                </p>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
   );
 }
+

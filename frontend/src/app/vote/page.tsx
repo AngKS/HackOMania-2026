@@ -5,8 +5,9 @@ import { Coins } from "lucide-react";
 import { SourceDiagram } from "@/components/vote/source-diagram";
 import { SourcePanel } from "@/components/vote/source-panel";
 import { VotePanel } from "@/components/vote/vote-panel";
-import { ARTICLES, ROUNDS, CURRENT_USER } from "@/lib/data/fake";
+import { ARTICLES, ROUNDS } from "@/lib/data/fake";
 import { TOPIC_LABELS } from "@/lib/schemas";
+import { useUser } from "@/lib/user-context";
 
 const article = ARTICLES[0];
 const round = ROUNDS[0];
@@ -34,6 +35,7 @@ function useCountdown(targetDate: string) {
 }
 
 export default function VotePage() {
+  const { user } = useUser();
   const countdown = useCountdown(round.closes_at);
 
   return (
@@ -46,7 +48,7 @@ export default function VotePage() {
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
           <Coins className="w-4 h-4 text-[#C2724A]" />
           <span className="font-credit text-sm font-bold text-[#292524]">
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </span>
         </div>
       </header>
