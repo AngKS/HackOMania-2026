@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import clickhouse
-from .routers import articles
+from .routers import articles, votes
 
 
 @asynccontextmanager
@@ -24,6 +24,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Truth Exchange API", lifespan=lifespan)
 app.include_router(articles.router)
+app.include_router(votes.router)
 
 
 @app.get("/system/db-check")
