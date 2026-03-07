@@ -16,7 +16,8 @@
       "Bash(npx create-next-app@latest frontend --yes --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --use-npm --no-turbopack)",
       "Bash(npm install gsap axios zod @tanstack/react-router @tanstack/react-form lucide-react)",
       "Bash(npx shadcn@latest init --defaults --force)",
-      "Bash(npx shadcn@latest add card badge dialog input separator scroll-area avatar tabs progress --yes)"
+      "Bash(npx shadcn@latest add card badge dialog input separator scroll-area avatar tabs progress --yes)",
+      "Bash(npx next:*)"
     ]
   }
 }
