@@ -1,25 +1,29 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Coins } from "lucide-react";
 import { SourceDiagram } from "@/components/vote/source-diagram";
 import { SourcePanel } from "@/components/vote/source-panel";
 import { VotePanel } from "@/components/vote/vote-panel";
-import { mockCurrentArticle, mockCurrentRound } from "@/lib/mock-data";
+import { ARTICLES, ROUNDS, CURRENT_USER } from "@/lib/data/fake";
+import { TOPIC_LABELS } from "@/lib/schemas";
 
-function useCountdown(targetDate: Date) {
+const article = ARTICLES[0];
+const round = ROUNDS[0];
+
+function useCountdown(targetDate: string) {
   const [timeLeft, setTimeLeft] = useState("");
 
   useEffect(() => {
     function update() {
-      const diff = targetDate.getTime() - Date.now();
+      const diff = new Date(targetDate).getTime() - Date.now();
       if (diff <= 0) {
         setTimeLeft("Closed");
         return;
       }
       const h = Math.floor(diff / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-      setTimeLeft(`${h}h ${m}m ${s}s`);
+      setTimeLeft(`${h}h ${m}m remaining`);
     }
     update();
     const interval = setInterval(update, 1000);
@@ -30,64 +34,69 @@ function useCountdown(targetDate: Date) {
 }
 
 export default function VotePage() {
-  const [selectedSource, setSelectedSource] = useState<string | null>(null);
-  const [showVotePanel, setShowVotePanel] = useState(false);
-  const countdown = useCountdown(mockCurrentRound.closesAt);
-
-  function handleSelectSource(id: string) {
-    setSelectedSource((prev) => (prev === id ? null : id));
-  }
+  const countdown = useCountdown(round.closes_at);
 
   return (
-    <div className="min-h-screen bg-[#08080c] relative overflow-hidden">
-      {/* Atmospheric background gradient */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_30%,_rgba(0,212,170,0.04)_0%,_transparent_60%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_80%,_rgba(129,140,248,0.03)_0%,_transparent_50%)]" />
-
-      {/* Article header */}
-      <header className="relative z-10 px-5 pt-6 pb-2 max-w-lg mx-auto">
-        <p className="text-[10px] text-[#55556a] uppercase tracking-[0.15em] font-medium mb-2">
-          Evaluating Article
-        </p>
-        <h1 className="text-base font-bold text-[#e8e8f0] leading-snug">
-          {mockCurrentArticle.headline}
-        </h1>
-        <div className="flex items-center gap-2.5 mt-3">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111118] border border-[#1e1e2e] text-[10px] text-[#8888a0]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#00d4aa] animate-pulse" />
-            {countdown}
-          </span>
-          <span className="px-2.5 py-1 rounded-full bg-[#111118] border border-[#1e1e2e] text-[10px] text-[#8888a0]">
-            Pool: {mockCurrentRound.totalCreditsStaked.toLocaleString()}
+    <div className="min-h-screen bg-[#FAFAF9]">
+      {/* Header */}
+      <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+        <span className="text-2xl font-bold text-[#292524] tracking-tight">
+          TruthStake
+        </span>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
+          <Coins className="w-4 h-4 text-[#C2724A]" />
+          <span className="font-credit text-sm font-bold text-[#292524]">
+            {CURRENT_USER.credits.toLocaleString()}
           </span>
         </div>
       </header>
 
-      {/* Source diagram */}
-      <div className="relative z-10 mt-2">
-        <SourceDiagram
-          selectedSource={selectedSource}
-          onSelectSource={handleSelectSource}
-          onVoteClick={() => setShowVotePanel(true)}
-        />
+      {/* Timer Bar */}
+      <div className="flex items-center justify-between px-6 py-2.5">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D9488]/20">
+          <span className="w-2 h-2 rounded-full bg-[#0D9488]" />
+          <span className="font-credit text-[11px] font-semibold text-[#0D9488]">
+            Market Open
+          </span>
+        </div>
+        <span className="font-credit text-xs text-[#A8A29E]">{countdown}</span>
       </div>
 
-      {/* Source details panel — slides in when a source is selected */}
-      <div
-        className={`relative z-10 transition-all duration-500 ease-out ${
-          selectedSource
-            ? "opacity-100 translate-y-0"
-            : "opacity-0 translate-y-6 pointer-events-none"
-        }`}
-      >
-        {selectedSource && <SourcePanel sourceId={selectedSource} />}
-      </div>
+      {/* Content */}
+      <div className="px-6 py-4 space-y-5 pb-24">
+        {/* Article Header */}
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-1 rounded-md bg-[#C2724A]/10 font-credit text-[11px] font-semibold text-[#C2724A]">
+              {TOPIC_LABELS[article.topic]}
+            </span>
+            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0D9488]/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488]" />
+              <span className="font-credit text-[11px] font-semibold text-[#0D9488]">
+                Open
+              </span>
+            </span>
+          </div>
+          <h1 className="text-xl font-bold text-[#292524] leading-snug tracking-tight">
+            {article.headline}
+          </h1>
+          <div className="flex items-center gap-1.5 text-[#A8A29E]">
+            <Coins className="w-3.5 h-3.5" />
+            <span className="font-credit text-xs">
+              Pool: {round.total_credits_staked.toLocaleString()} credits
+            </span>
+          </div>
+        </div>
 
-      {/* Vote bottom sheet */}
-      <VotePanel
-        isOpen={showVotePanel}
-        onClose={() => setShowVotePanel(false)}
-      />
+        {/* Source Diagram */}
+        <SourceDiagram />
+
+        {/* Source Panel */}
+        <SourcePanel articleId={article.article_id} />
+
+        {/* Vote Panel */}
+        <VotePanel round={round} />
+      </div>
     </div>
   );
 }
