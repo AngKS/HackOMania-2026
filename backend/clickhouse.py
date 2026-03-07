@@ -94,7 +94,6 @@ def _create_transactional_tables(client):
         ) ENGINE = MergeTree()
         PARTITION BY toYYYYMM(created_at)
         ORDER BY (created_at, tx_id)
-        TTL toDateTime(created_at) + INTERVAL 1 YEAR
     """)
 
     client.command("""
