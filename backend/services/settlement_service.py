@@ -1,0 +1,286 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+from uuid import UUID
+
+from clickhouse_connect.driver import Client
+
+from ..schemas import TxReason
+
+
+# ── Settlement ───────────────────────────────────────────────────────
+
+def settle_round(client: Client, round_id: UUID) -> dict:
+    # 1. Fetch round
+    rnd_result = client.query(
+        "SELECT * FROM rounds FINAL WHERE round_id = {id:UUID}",
+        parameters={"id": str(round_id)},
+    )
+    if not rnd_result.result_rows:
+        raise ValueError("Round not found")
+    rnd_cols = rnd_result.column_names
+    rnd = dict(zip(rnd_cols, rnd_result.result_rows[0]))
+
+    if rnd["status"] == "settled":
+        raise ValueError("Round is already settled")
+    if rnd["status"] == "open":
+        # Close the round first (no more votes accepted)
+        client.insert("rounds", [[
+            round_id, rnd["article_id"], rnd["opens_at"], rnd["closes_at"],
+            "closed", None, int(rnd["total_credits_staked"]),
+            int(rnd["credible_credits"]), int(rnd["not_credible_credits"]),
+            rnd["settled_at"], rnd["created_at"], datetime.now(timezone.utc),
+        ]], column_names=[
+            "round_id", "article_id", "opens_at", "closes_at",
+            "status", "result", "total_credits_staked",
+            "credible_credits", "not_credible_credits",
+            "settled_at", "created_at", "updated_at",
+        ])
+
+    # 2. Determine ground truth from source
+    article_result = client.query(
+        "SELECT source_id FROM articles FINAL WHERE article_id = {id:UUID}",
+        parameters={"id": str(rnd["article_id"])},
+    )
+    if not article_result.result_rows:
+        raise ValueError("Article not found")
+    source_id = article_result.result_rows[0][0]
+
+    source_result = client.query(
+        "SELECT is_credible FROM sources FINAL WHERE source_id = {id:UUID}",
+        parameters={"id": str(source_id)},
+    )
+    if not source_result.result_rows:
+        raise ValueError("Source not found")
+    is_credible = bool(source_result.result_rows[0][0])
+    result = "credible" if is_credible else "not_credible"
+
+    # 3. Fetch all votes
+    votes_result = client.query(
+        "SELECT * FROM votes FINAL WHERE round_id = {id:UUID}",
+        parameters={"id": str(round_id)},
+    )
+    vote_cols = votes_result.column_names
+
+    total_pool = int(rnd["total_credits_staked"])
+    winning_side = int(rnd["credible_credits"]) if is_credible else int(rnd["not_credible_credits"])
+
+    now = datetime.now(timezone.utc)
+    winners = 0
+    losers = 0
+
+    # 4. Process each vote
+    for row in votes_result.result_rows:
+        vote = dict(zip(vote_cols, row))
+        vote_correct = vote["vote_choice"] == result
+        stake = int(vote["credits_staked"])
+
+        if vote_correct and winning_side > 0:
+            payout = (stake * total_pool) // winning_side
+        else:
+            payout = 0
+
+        # Update vote record
+        client.insert("votes", [[
+            vote["vote_id"], vote["round_id"], vote["article_id"],
+            vote["user_id"], vote["vote_choice"], stake,
+            payout, 1 if vote_correct else 0,
+            vote["voted_at"], now,
+        ]], column_names=[
+            "vote_id", "round_id", "article_id", "user_id",
+            "vote_choice", "credits_staked", "payout_received",
+            "is_correct", "voted_at", "updated_at",
+        ])
+
+        # Credit transaction + update user balance
+        if vote_correct and payout > 0:
+            _credit_user(client, vote["user_id"], payout, TxReason.WIN, round_id, now)
+            winners += 1
+        else:
+            _credit_user(client, vote["user_id"], 0, TxReason.LOSE, round_id, now)
+            losers += 1
+
+    # 5. Update round to settled
+    client.insert("rounds", [[
+        round_id, rnd["article_id"], rnd["opens_at"], rnd["closes_at"],
+        "settled", result, total_pool,
+        int(rnd["credible_credits"]), int(rnd["not_credible_credits"]),
+        now, rnd["created_at"], now,
+    ]], column_names=[
+        "round_id", "article_id", "opens_at", "closes_at",
+        "status", "result", "total_credits_staked",
+        "credible_credits", "not_credible_credits",
+        "settled_at", "created_at", "updated_at",
+    ])
+
+    # 6. Insert analytics record
+    client.insert("round_settlements", [[
+        round_id, rnd["article_id"], result, total_pool,
+        int(rnd["credible_credits"]), int(rnd["not_credible_credits"]), now,
+    ]], column_names=[
+        "round_id", "article_id", "result", "total_credits_staked",
+        "credible_credits", "not_credible_credits", "settled_at",
+    ])
+
+    # 7. Update source stats
+    _update_source_stats(client, source_id)
+
+    return {
+        "round_id": str(round_id),
+        "result": result,
+        "total_pool": total_pool,
+        "winners": winners,
+        "losers": losers,
+        "settled_at": now.isoformat(),
+    }
+
+
+def _credit_user(
+    client: Client, user_id: UUID, amount: int,
+    reason: TxReason, round_id: UUID, now: datetime,
+) -> None:
+    user_result = client.query(
+        "SELECT * FROM users FINAL WHERE user_id = {id:UUID}",
+        parameters={"id": str(user_id)},
+    )
+    if not user_result.result_rows:
+        return
+    user_cols = user_result.column_names
+    user = dict(zip(user_cols, user_result.result_rows[0]))
+
+    new_balance = int(user["credits"]) + amount
+
+    # Update user balance
+    client.insert("users", [[
+        user_id, user.get("google_sub", ""), user["username"], user["email"],
+        user.get("picture_url"), new_balance, user["created_at"], now,
+    ]], column_names=[
+        "user_id", "google_sub", "username", "email", "picture_url",
+        "credits", "created_at", "updated_at",
+    ])
+
+    # Insert credit transaction
+    client.insert("credit_transactions", [[
+        uuid.uuid4(), user_id, amount, new_balance,
+        reason.value, round_id, now,
+    ]], column_names=[
+        "tx_id", "user_id", "amount", "balance_after",
+        "reason", "round_id", "created_at",
+    ])
+
+
+def _update_source_stats(client: Client, source_id: UUID) -> None:
+    # Count total rounds and correctly voted rounds for this source
+    result = client.query(
+        "SELECT "
+        "  count() AS total, "
+        "  countIf(result = if(s.is_credible = 1, 'credible', 'not_credible')) AS correct "
+        "FROM rounds FINAL AS r "
+        "INNER JOIN articles FINAL AS a ON r.article_id = a.article_id "
+        "INNER JOIN sources FINAL AS s ON a.source_id = s.source_id "
+        "WHERE a.source_id = {id:UUID} AND r.status = 'settled'",
+        parameters={"id": str(source_id)},
+    )
+    if not result.result_rows:
+        return
+
+    total = int(result.result_rows[0][0])
+    correct = int(result.result_rows[0][1])
+    pct = round(correct / total * 100, 1) if total > 0 else None
+
+    # Fetch current source to preserve fields
+    src_result = client.query(
+        "SELECT * FROM sources FINAL WHERE source_id = {id:UUID}",
+        parameters={"id": str(source_id)},
+    )
+    if not src_result.result_rows:
+        return
+    src_cols = src_result.column_names
+    src = dict(zip(src_cols, src_result.result_rows[0]))
+
+    now = datetime.now(timezone.utc)
+    client.insert("sources", [[
+        source_id, src["name"], src["domain"], src["logo_url"],
+        src["is_credible"], pct, total, correct,
+        src["created_at"], now,
+    ]], column_names=[
+        "source_id", "name", "domain", "logo_url",
+        "is_credible", "community_credibility_pct",
+        "total_rounds", "correctly_voted_rounds",
+        "created_at", "updated_at",
+    ])
+
+
+# ── Read queries ─────────────────────────────────────────────────────
+
+def get_settled_rounds(client: Client) -> list[dict]:
+    result = client.query(
+        "SELECT * FROM rounds FINAL WHERE status = 'settled' "
+        "ORDER BY settled_at DESC"
+    )
+    columns = result.column_names
+    return [
+        {k: (str(v) if isinstance(v, uuid.UUID) else v) for k, v in zip(columns, row)}
+        for row in result.result_rows
+    ]
+
+
+def get_round_result(client: Client, round_id: UUID) -> dict | None:
+    # Round
+    rnd_result = client.query(
+        "SELECT * FROM rounds FINAL WHERE round_id = {id:UUID} AND status = 'settled'",
+        parameters={"id": str(round_id)},
+    )
+    if not rnd_result.result_rows:
+        return None
+    rnd_cols = rnd_result.column_names
+    rnd = dict(zip(rnd_cols, rnd_result.result_rows[0]))
+
+    # Article
+    art_result = client.query(
+        "SELECT * FROM articles FINAL WHERE article_id = {id:UUID}",
+        parameters={"id": str(rnd["article_id"])},
+    )
+    art_cols = art_result.column_names
+    article = dict(zip(art_cols, art_result.result_rows[0])) if art_result.result_rows else None
+
+    # Source (revealed)
+    source = None
+    if article:
+        src_result = client.query(
+            "SELECT * FROM sources FINAL WHERE source_id = {id:UUID}",
+            parameters={"id": str(article["source_id"])},
+        )
+        if src_result.result_rows:
+            src_cols = src_result.column_names
+            source = dict(zip(src_cols, src_result.result_rows[0]))
+
+    # Vote breakdown
+    votes_result = client.query(
+        "SELECT vote_choice, credits_staked, payout_received, is_correct, user_id "
+        "FROM votes FINAL WHERE round_id = {id:UUID}",
+        parameters={"id": str(round_id)},
+    )
+    votes = [
+        {
+            "user_id": str(row[4]),
+            "vote_choice": row[0],
+            "credits_staked": int(row[1]),
+            "payout_received": int(row[2]) if row[2] is not None else 0,
+            "is_correct": bool(row[3]) if row[3] is not None else None,
+        }
+        for row in votes_result.result_rows
+    ]
+
+    return {
+        "round_id": str(round_id),
+        "result": rnd["result"],
+        "settled_at": rnd["settled_at"],
+        "total_credits_staked": int(rnd["total_credits_staked"]),
+        "credible_credits": int(rnd["credible_credits"]),
+        "not_credible_credits": int(rnd["not_credible_credits"]),
+        "article": article,
+        "source": source,
+        "votes": votes,
+    }

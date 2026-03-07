@@ -3,12 +3,12 @@ from __future__ import annotations
 import enum
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
 
 # ── Enums ──────────────────────────────────────────────────────────────
+
 
 class RoundStatus(str, enum.Enum):
     open = "open"
@@ -33,6 +33,7 @@ class TxReason(str, enum.Enum):
 
 # ── Helpers ────────────────────────────────────────────────────────────
 
+
 def _uuid() -> uuid.UUID:
     return uuid.uuid4()
 
@@ -43,26 +44,28 @@ def _now() -> datetime:
 
 # ── Models ─────────────────────────────────────────────────────────────
 
+
 class Source(BaseModel):
     source_id: uuid.UUID = Field(default_factory=_uuid)
     name: str
     domain: str
-    logo_url: Optional[str] = None
+    logo_url: str | None = None
     is_credible: bool
-    community_credibility_pct: Optional[float] = None
+    community_credibility_pct: float | None = None
     total_rounds: int = 0
     correctly_voted_rounds: int = 0
     created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
 
 
 class Article(BaseModel):
     article_id: uuid.UUID = Field(default_factory=_uuid)
     headline: str
     article_text: str
-    article_url: Optional[str] = None
+    article_url: str | None = None
     source_id: uuid.UUID
     is_synthetic: bool = False
-    published_date: Optional[datetime] = None
+    published_date: datetime | None = None
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 
@@ -70,16 +73,27 @@ class Article(BaseModel):
 class ArticleBackSource(BaseModel):
     article_id: uuid.UUID
     source_id: uuid.UUID
-    citation: Optional[str] = None
+    citation: str | None = None
 
 
 class User(BaseModel):
     user_id: uuid.UUID = Field(default_factory=_uuid)
+    google_sub: str = ""
     username: str
     email: str
+    picture_url: str | None = None
     credits: int = 100
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: User
 
 
 class CreditTransaction(BaseModel):
@@ -88,7 +102,7 @@ class CreditTransaction(BaseModel):
     amount: int
     balance_after: int
     reason: TxReason
-    round_id: Optional[uuid.UUID] = None
+    round_id: uuid.UUID | None = None
     created_at: datetime = Field(default_factory=_now)
 
 
@@ -98,12 +112,13 @@ class Round(BaseModel):
     opens_at: datetime
     closes_at: datetime
     status: RoundStatus = RoundStatus.open
-    result: Optional[CredibilityVote] = None
+    result: CredibilityVote | None = None
     total_credits_staked: int = 0
     credible_credits: int = 0
     not_credible_credits: int = 0
-    settled_at: Optional[datetime] = None
+    settled_at: datetime | None = None
     created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
 
 
 class Vote(BaseModel):
@@ -113,23 +128,50 @@ class Vote(BaseModel):
     user_id: uuid.UUID
     vote_choice: CredibilityVote
     credits_staked: int
-    payout_received: Optional[int] = None
-    is_correct: Optional[bool] = None
+    payout_received: int | None = None
+    is_correct: bool | None = None
     voted_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
 
 
 class Comment(BaseModel):
     comment_id: uuid.UUID = Field(default_factory=_uuid)
     article_id: uuid.UUID
     user_id: uuid.UUID
-    parent_comment_id: Optional[uuid.UUID] = None
+    parent_comment_id: uuid.UUID | None = None
     content: str
     upvotes: int = 0
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 
 
+class CommentCreate(BaseModel):
+    user_id: uuid.UUID
+    content: str = Field(..., min_length=1, max_length=5000)
+    parent_comment_id: uuid.UUID | None = None
+
+
 class CommentUpvote(BaseModel):
     comment_id: uuid.UUID
     user_id: uuid.UUID
     created_at: datetime = Field(default_factory=_now)
+
+
+# ── Response models ────────────────────────────────────────────────────
+
+
+class SourceAnalyticsResponse(BaseModel):
+    source_url: str
+    total_votes: int
+    total_articles: int
+    credible_articles: int
+    tp: int
+    fn: int
+    tn: int
+    fp: int
+    tp_percentage: float
+    fn_percentage: float
+    tn_percentage: float
+    fp_percentage: float
+    public_win_rate: float
+    source_credibility_score: float

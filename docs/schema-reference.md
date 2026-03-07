@@ -146,6 +146,138 @@ Junction table. Prevents duplicate upvotes and enables toggling.
 
 ---
 
+## Analytics Tables
+
+The following tables store denormalized or append-only data optimized for analytical queries. They are populated by application logic (not by materialized views).
+
+### Table: `article_chains`
+Source lineage chain for articles. Tracks the citation graph position of each article within a chain of related content.
+
+| Column | Data Type | Nullable | Default | Notes |
+|---|---|---|---|---|
+| `article_id` | `UUID` | NOT NULL | — | FK → `articles.article_id` |
+| `chain_id` | `UUID` | NOT NULL | — | Groups related articles into a chain |
+| `source_name` | `TEXT` | NOT NULL | — | Denormalized source display name |
+| `headline` | `TEXT` | NOT NULL | — | Denormalized article headline |
+| `position` | `SMALLINT` | NOT NULL | — | 0-indexed position in the chain |
+| `is_credible` | `BOOLEAN` | NOT NULL | — | Denormalized ground truth from source |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | `now()` | — |
+
+Engine: `MergeTree`, partitioned by month on `created_at`, ordered by `(created_at, article_id)`.
+
+---
+
+### Table: `vote_logs`
+Append-only vote log for analytics pipelines. Rows are written at vote time and never updated. Has a **1-year TTL** — rows are automatically dropped after 12 months.
+
+| Column | Data Type | Nullable | Default | Notes |
+|---|---|---|---|---|
+| `vote_id` | `UUID` | NOT NULL | — | FK → `votes.vote_id` |
+| `round_id` | `UUID` | NOT NULL | — | FK → `rounds.round_id` |
+| `article_id` | `UUID` | NOT NULL | — | FK → `articles.article_id` |
+| `user_id` | `UUID` | NOT NULL | — | FK → `users.user_id` |
+| `vote_choice` | `credibility_vote` | NOT NULL | — | Enum: `credible`, `not_credible` |
+| `credits_staked` | `INTEGER` | NOT NULL | — | Must be > 0 |
+| `voted_at` | `TIMESTAMPTZ` | NOT NULL | `now()` | — |
+
+Engine: `MergeTree`, partitioned by month on `voted_at`, ordered by `(voted_at, round_id)`. Projection `vote_logs_by_round` re-orders by `(round_id, voted_at)`.
+
+---
+
+### Table: `round_settlements`
+Immutable snapshot of each round at settlement time. One row per settled round.
+
+| Column | Data Type | Nullable | Default | Notes |
+|---|---|---|---|---|
+| `round_id` | `UUID` | NOT NULL | — | FK → `rounds.round_id` |
+| `article_id` | `UUID` | NOT NULL | — | FK → `articles.article_id` |
+| `result` | `credibility_vote` | NOT NULL | — | Winning side: `credible` or `not_credible` |
+| `total_credits_staked` | `INTEGER` | NOT NULL | — | Sum of all stakes at settlement |
+| `credible_credits` | `INTEGER` | NOT NULL | — | Credits staked on `credible` |
+| `not_credible_credits` | `INTEGER` | NOT NULL | — | Credits staked on `not_credible` |
+| `settled_at` | `TIMESTAMPTZ` | NOT NULL | `now()` | — |
+
+Engine: `MergeTree`, partitioned by month on `settled_at`, ordered by `(settled_at, round_id)`.
+
+---
+
+## Materialized Views
+
+Materialized views provide real-time aggregations that are incrementally updated on every `INSERT` to their source tables. Each MV writes into a dedicated store table using `SummingMergeTree` (automatically sums numeric columns on merge).
+
+### MV: `mv_round_vote_stats` → `mv_round_vote_stats_store`
+Live vote counts and credit totals per round, split by vote choice. Source table: `votes`.
+
+**Store table columns:**
+
+| Column | Data Type | Nullable | Default | Notes |
+|---|---|---|---|---|
+| `round_id` | `UUID` | NOT NULL | — | FK → `rounds.round_id` |
+| `vote_choice` | `credibility_vote` | NOT NULL | — | Enum: `credible`, `not_credible` |
+| `total_votes` | `BIGINT` | NOT NULL | — | Summed count of votes |
+| `total_credits` | `BIGINT` | NOT NULL | — | Summed credits staked |
+
+Engine: `SummingMergeTree`, ordered by `(round_id, vote_choice)`.
+
+---
+
+### MV: `mv_source_activity` → `mv_source_activity_store`
+Source credibility leaderboard. Aggregates unique articles, vote counts, and credits by source name. Source table: `vote_logs` joined with `articles` and `sources`.
+
+**Store table columns:**
+
+| Column | Data Type | Nullable | Default | Notes |
+|---|---|---|---|---|
+| `source_name` | `TEXT` | NOT NULL | — | Source display name (from `sources.name`) |
+| `total_articles` | `BIGINT` | NOT NULL | — | Approximate unique article count |
+| `total_votes` | `BIGINT` | NOT NULL | — | Summed vote count |
+| `total_credits` | `BIGINT` | NOT NULL | — | Summed credits staked |
+
+Engine: `SummingMergeTree`, ordered by `source_name`.
+
+---
+
+### MV: `mv_daily_activity` → `mv_daily_activity_store`
+Daily platform activity summary. Tracks votes, unique voters, and credits per day. Source table: `vote_logs`.
+
+**Store table columns:**
+
+| Column | Data Type | Nullable | Default | Notes |
+|---|---|---|---|---|
+| `day` | `DATE` | NOT NULL | — | Calendar date |
+| `total_votes` | `BIGINT` | NOT NULL | — | Summed vote count |
+| `unique_voters` | `BIGINT` | NOT NULL | — | Approximate unique voter count |
+| `total_credits` | `BIGINT` | NOT NULL | — | Summed credits staked |
+
+Engine: `SummingMergeTree`, ordered by `day`.
+
+---
+
+## Derived Analytics: Source Confusion Matrix
+
+The `GET /analytics/sources/{source_url}` endpoint computes a **confusion matrix** at query time (not stored). It compares each user's `vote_choice` (prediction) against the source's `is_credible` ground truth:
+
+| | Source is credible (`is_credible = TRUE`) | Source is not credible (`is_credible = FALSE`) |
+|---|---|---|
+| **User voted `credible`** | True Positive (TP) | False Positive (FP) |
+| **User voted `not_credible`** | False Negative (FN) | True Negative (TN) |
+
+**Returned metrics:**
+
+| Metric | Formula | Description |
+|---|---|---|
+| `tp`, `fn`, `tn`, `fp` | `countIf(...)` | Raw confusion matrix counts |
+| `tp_percentage` | `TP / total_votes * 100` | % of votes that were true positives |
+| `fn_percentage` | `FN / total_votes * 100` | % of votes that were false negatives |
+| `tn_percentage` | `TN / total_votes * 100` | % of votes that were true negatives |
+| `fp_percentage` | `FP / total_votes * 100` | % of votes that were false positives |
+| `public_win_rate` | `(TP + TN) / total_votes * 100` | Overall crowd accuracy |
+| `source_credibility_score` | `credible_articles / total_articles * 100` | % of articles from credible sources |
+
+The query joins `votes FINAL` → `articles FINAL` → `sources FINAL` (all `ReplacingMergeTree`) filtered by `sources.domain`, cross-joined with article-level credibility counts. Division-by-zero returns `0.0`.
+
+---
+
 ## Foreign Key Map
 
 | Table | Column | References |
@@ -164,3 +296,11 @@ Junction table. Prevents duplicate upvotes and enables toggling.
 | `comments` | `parent_comment_id` | `comments.comment_id` |
 | `comment_upvotes` | `comment_id` | `comments.comment_id` |
 | `comment_upvotes` | `user_id` | `users.user_id` |
+| `article_chains` | `article_id` | `articles.article_id` |
+| `vote_logs` | `vote_id` | `votes.vote_id` |
+| `vote_logs` | `round_id` | `rounds.round_id` |
+| `vote_logs` | `article_id` | `articles.article_id` |
+| `vote_logs` | `user_id` | `users.user_id` |
+| `round_settlements` | `round_id` | `rounds.round_id` |
+| `round_settlements` | `article_id` | `articles.article_id` |
+| `mv_round_vote_stats_store` | `round_id` | `rounds.round_id` |

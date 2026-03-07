@@ -1,0 +1,30 @@
+[project]
+name = "truthstake-scraper"
+version = "0.1.0"
+description = "TruthStake news article scraping pipeline with CrewAI agents"
+requires-python = ">=3.12"
+dependencies = [
+    "crewai>=0.108",
+    "crewai-tools>=0.40",
+    "langchain-openai>=0.3",
+    "beautifulsoup4>=4.12",
+    "requests>=2.32",
+    "neo4j>=5.26",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.7",
+    "langfuse>=2.50",
+    "openlit>=1.30",
+    "streamlit>=1.40",
+    "pyvis>=0.3",
+    "litellm>=1.80.0",
+    "playwright>=1.58.0",
+    "newspaper3k>=0.2",
+    "lxml-html-clean>=0.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scraper"]
