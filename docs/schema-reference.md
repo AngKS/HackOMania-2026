@@ -44,6 +44,8 @@ Engine: `ReplacingMergeTree(updated_at)`, partitioned by `toYYYYMM(created_at)`,
 | `article_text` | `String` | NOT NULL | — | Full article body |
 | `article_url` | `Nullable(String)` | NULL | — | Original URL, hidden until reveal |
 | `source_id` | `UUID` | NOT NULL | — | FK → `sources.source_id` |
+| `source` | `String` | NOT NULL | `''` | Denormalized source display name for filtering |
+| `tags` | `Array(String)` | NOT NULL | `[]` | Topic tags for filtering (e.g. `["technology", "AI"]`) |
 | `is_synthetic` | `UInt8` | NOT NULL | `0` | `1` = AI-generated article |
 | `published_date` | `Nullable(DateTime64(3))` | NULL | — | Original publication date |
 | `created_at` | `DateTime64(3)` | NOT NULL | `now64()` | — |
