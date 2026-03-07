@@ -20,13 +20,16 @@ import { TOPIC_LABELS, VOTE_CHOICE_CONFIG, type Topic, type VoteChoice } from "@
 import { cn } from "@/lib/utils";
 import {
   Clock,
+  Coins,
   TrendingUp,
   ChevronRight,
   ChevronLeft,
   Flame,
   MessageSquare,
   ThumbsUp,
+  Globe,
 } from "lucide-react";
+import { useUser } from "@/lib/user-context";
 
 // Hero picks: top articles matching user interests
 const heroRounds = getActiveRounds()
@@ -51,6 +54,7 @@ const feedGroups = CURRENT_USER.topics
 const recentComments = getRecentComments(6);
 
 export default function HomePage() {
+  const { user } = useUser();
   const [heroIndex, setHeroIndex] = useState(0);
   const activeHeroRound = heroRounds[heroIndex];
   const heroArticle = activeHeroRound
@@ -101,17 +105,17 @@ export default function HomePage() {
   return (
     <div className="space-y-6">
       {/* ── Top bar ── */}
-      <div className="flex items-center justify-between px-4 pt-5 sm:px-6">
-        <div>
-          <h2 className="text-sm font-bold uppercase tracking-widest text-primary font-headline">
-            TruthStake
-          </h2>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
-            Recommended for you
-          </p>
+      <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+        <span className="text-2xl font-bold text-[#292524] tracking-tight">
+          TruthStake
+        </span>
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
+          <Coins className="w-4 h-4 text-[#C2724A]" />
+          <span className="font-credit text-sm font-bold text-[#292524]">
+            {user.credits.toLocaleString()}
+          </span>
         </div>
-        <CreditDisplay amount={CURRENT_USER.credits} size="sm" />
-      </div>
+      </header>
 
       {/* ── Swipeable Hero Banner ── */}
       <section className="relative">
@@ -120,7 +124,7 @@ export default function HomePage() {
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          className="relative overflow-hidden rounded-xl mx-4 sm:mx-6 bg-gradient-to-br from-[hsl(45,15%,10%)] via-card to-surface-elevated border border-border"
+          className="relative overflow-hidden rounded-2xl mx-4 sm:mx-6 bg-white border border-[#E7E5E4] shadow-[0_4px_16px_rgba(41,37,36,0.03)]"
           style={{
             transform: swiping ? `translateX(${swipeOffset}px)` : undefined,
             transition: swiping ? "none" : "transform 0.3s ease-out",
@@ -244,6 +248,26 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ── Source Credibility Map promo ── */}
+      <section className="px-4 sm:px-6">
+        <Link href="/source-map">
+          <div className="flex items-center gap-4 rounded-2xl bg-white border border-[#E7E5E4] px-5 py-4 shadow-[0_4px_16px_rgba(41,37,36,0.03)] hover:bg-[#FAFAF9] transition-colors cursor-pointer">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0D9488]/10">
+              <Globe className="h-5 w-5 text-[#0D9488]" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-[#292524] leading-tight">
+                Source Credibility Map
+              </p>
+              <p className="text-xs text-[#78716C] mt-0.5">
+                Explore publisher reliability across sectors
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-[#A8A29E] shrink-0" />
+          </div>
+        </Link>
+      </section>
+
       {/* ── Community Pulse ── */}
       <section className="px-4 sm:px-6 space-y-3">
         <div className="flex items-center justify-between">
@@ -260,7 +284,7 @@ export default function HomePage() {
                 key={comment.comment_id}
                 href={`/article/${comment.article_id}`}
               >
-                <Card className="p-3 border-border hover:bg-surface-elevated transition-colors cursor-pointer">
+                <Card className="p-3 border-[#E7E5E4] bg-white hover:bg-[#FAFAF9] transition-colors cursor-pointer">
                   <div className="flex items-start gap-3">
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold uppercase">
                       {comment.username.slice(0, 2)}
@@ -389,7 +413,7 @@ function ArticleCard({
     <Link href={`/article/${article.article_id}`}>
       <Card
         className={cn(
-          "p-4 space-y-2.5 hover:bg-surface-elevated transition-colors cursor-pointer border-border",
+          "p-4 space-y-2.5 hover:bg-[#FAFAF9] transition-colors cursor-pointer border-[#E7E5E4] bg-white",
           wide ? "w-full" : "w-[280px] shrink-0"
         )}
       >
