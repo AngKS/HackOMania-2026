@@ -141,3 +141,23 @@ class CommentUpvote(BaseModel):
     comment_id: uuid.UUID
     user_id: uuid.UUID
     created_at: datetime = Field(default_factory=_now)
+
+
+# ── Response models ────────────────────────────────────────────────────
+
+
+class SourceAnalyticsResponse(BaseModel):
+    source_url: str
+    total_votes: int
+    total_articles: int
+    credible_articles: int
+    tp: int
+    fn: int
+    tn: int
+    fp: int
+    tp_percentage: float
+    fn_percentage: float
+    tn_percentage: float
+    fp_percentage: float
+    public_win_rate: float
+    source_credibility_score: float
