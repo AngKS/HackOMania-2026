@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 # ── Enums ──────────────────────────────────────────────────────────────
 
+
 class RoundStatus(str, enum.Enum):
     open = "open"
     closed = "closed"
@@ -32,6 +33,7 @@ class TxReason(str, enum.Enum):
 
 # ── Helpers ────────────────────────────────────────────────────────────
 
+
 def _uuid() -> uuid.UUID:
     return uuid.uuid4()
 
@@ -41,6 +43,7 @@ def _now() -> datetime:
 
 
 # ── Models ─────────────────────────────────────────────────────────────
+
 
 class Source(BaseModel):
     source_id: uuid.UUID = Field(default_factory=_uuid)
@@ -126,6 +129,12 @@ class Comment(BaseModel):
     upvotes: int = 0
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
+
+
+class CommentCreate(BaseModel):
+    user_id: uuid.UUID
+    content: str = Field(..., min_length=1, max_length=5000)
+    parent_comment_id: uuid.UUID | None = None
 
 
 class CommentUpvote(BaseModel):

@@ -25,6 +25,7 @@ def setup_clickhouse_tables(client):
 
 # ── Transactional tables ──────────────────────────────────────────────
 
+
 def _create_transactional_tables(client):
     client.command("""
         CREATE TABLE IF NOT EXISTS sources (
@@ -134,16 +135,15 @@ def _create_transactional_tables(client):
 
     client.command("""
         CREATE TABLE IF NOT EXISTS comments (
-            comment_id UUID CODEC(ZSTD(1)),
+            comment_id UUID DEFAULT generateUUIDv4() CODEC(ZSTD(1)),
             article_id UUID CODEC(ZSTD(1)),
             user_id UUID CODEC(ZSTD(1)),
             parent_comment_id Nullable(UUID) CODEC(ZSTD(1)),
             content String CODEC(ZSTD(3)),
-            upvotes UInt32 DEFAULT 0 CODEC(T64, ZSTD(1)),
+            upvotes Int32 DEFAULT 0 CODEC(T64, ZSTD(1)),
             created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
             updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
         ) ENGINE = ReplacingMergeTree(updated_at)
-        PARTITION BY toYYYYMM(created_at)
         ORDER BY comment_id
     """)
 
@@ -158,6 +158,7 @@ def _create_transactional_tables(client):
 
 
 # ── Analytics tables ──────────────────────────────────────────────────
+
 
 def _create_analytics_tables(client):
     client.command("""
@@ -208,6 +209,7 @@ def _create_analytics_tables(client):
 
 
 # ── Materialized Views (real-time aggregation) ────────────────────────
+
 
 def _create_materialized_views(client):
     # Live vote counts per round — auto-updated on every INSERT to votes
