@@ -1,9 +1,34 @@
+import asyncio
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI
 
 from . import clickhouse
-from .routers import articles, votes
+from .routers import articles, settlement, summary, votes
+from .services import settlement_service
+
+
+async def _auto_close_rounds(app: FastAPI):
+    """Background task: polls for expired open rounds and auto-settles them."""
+    while True:
+        try:
+            client = app.state.ch_client
+            result = client.query(
+                "SELECT round_id FROM rounds FINAL "
+                "WHERE status = 'open' AND closes_at <= {now:DateTime64(3)}",
+                parameters={"now": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]},
+            )
+            for row in result.result_rows:
+                round_id = row[0]
+                try:
+                    settlement_service.settle_round(client, round_id)
+                    print(f"Auto-settled round {round_id}")
+                except ValueError as e:
+                    print(f"Auto-settle skipped for {round_id}: {e}")
+        except Exception as e:
+            print(f"Auto-close check failed: {e}")
+        await asyncio.sleep(10)
 
 
 @asynccontextmanager
@@ -15,8 +40,11 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"Failed to connect to ClickHouse: {e}")
 
+    task = asyncio.create_task(_auto_close_rounds(app))
+
     yield
 
+    task.cancel()
     if hasattr(app.state, "ch_client"):
         app.state.ch_client.close()
         print("ClickHouse connection closed.")
@@ -25,6 +53,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Truth Exchange API", lifespan=lifespan)
 app.include_router(articles.router)
 app.include_router(votes.router)
+app.include_router(settlement.router)
+app.include_router(summary.router)
 
 
 @app.get("/system/db-check")
