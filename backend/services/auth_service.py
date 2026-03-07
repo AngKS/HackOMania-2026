@@ -10,9 +10,12 @@ from clickhouse_connect.driver import Client
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 
+from ..observability import auth_logins_total, get_tracer
 from ..schemas import User
 
 load_dotenv()
+
+_tracer = get_tracer(__name__)
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
 JWT_SECRET = os.getenv("JWT_SECRET", "truthstake-dev-secret")
@@ -46,50 +49,57 @@ def _user_id_from_sub(sub: str) -> uuid.UUID:
 
 def upsert_user(client: Client, idinfo: dict) -> User:
     """Insert or update the user in ClickHouse. Returns the User model."""
-    sub: str = idinfo["sub"]
-    email: str = idinfo.get("email", "")
-    name: str = idinfo.get("name", email.split("@")[0])
-    picture: str | None = idinfo.get("picture")
+    with _tracer.start_as_current_span("auth.upsert_user") as span:
+        sub: str = idinfo["sub"]
+        email: str = idinfo.get("email", "")
+        name: str = idinfo.get("name", email.split("@")[0])
+        picture: str | None = idinfo.get("picture")
 
-    user_id = _user_id_from_sub(sub)
-    now = datetime.now(timezone.utc)
+        user_id = _user_id_from_sub(sub)
+        now = datetime.now(timezone.utc)
 
-    # Check if user already exists
-    result = client.query(
-        "SELECT * FROM users FINAL WHERE user_id = {id:UUID}",
-        parameters={"id": str(user_id)},
-    )
+        # Check if user already exists
+        result = client.query(
+            "SELECT * FROM users FINAL WHERE user_id = {id:UUID}",
+            parameters={"id": str(user_id)},
+        )
 
-    if result.result_rows:
-        # Existing user — update name/picture/email, preserve credits
-        cols = result.column_names
-        existing = dict(zip(cols, result.result_rows[0]))
+        is_new = not result.result_rows
+        span.set_attribute("is_new_user", is_new)
+        span.set_attribute("user_id", str(user_id))
+
+        if result.result_rows:
+            # Existing user — update name/picture/email, preserve credits
+            cols = result.column_names
+            existing = dict(zip(cols, result.result_rows[0]))
+            client.insert("users", [[
+                user_id, sub, name, email, picture,
+                int(existing["credits"]),
+                existing["created_at"], now,
+            ]], column_names=[
+                "user_id", "google_sub", "username", "email", "picture_url",
+                "credits", "created_at", "updated_at",
+            ])
+            auth_logins_total.add(1, {"is_new_user": "false"})
+            return User(
+                user_id=user_id, google_sub=sub, username=name, email=email,
+                picture_url=picture, credits=int(existing["credits"]),
+                created_at=existing["created_at"], updated_at=now,
+            )
+
+        # New user — insert with default starting credits
         client.insert("users", [[
-            user_id, sub, name, email, picture,
-            int(existing["credits"]),
-            existing["created_at"], now,
+            user_id, sub, name, email, picture, DEFAULT_USER_CREDITS, now, now,
         ]], column_names=[
             "user_id", "google_sub", "username", "email", "picture_url",
             "credits", "created_at", "updated_at",
         ])
+        auth_logins_total.add(1, {"is_new_user": "true"})
         return User(
             user_id=user_id, google_sub=sub, username=name, email=email,
-            picture_url=picture, credits=int(existing["credits"]),
-            created_at=existing["created_at"], updated_at=now,
+            picture_url=picture, credits=DEFAULT_USER_CREDITS,
+            created_at=now, updated_at=now,
         )
-
-    # New user — insert with default starting credits
-    client.insert("users", [[
-        user_id, sub, name, email, picture, DEFAULT_USER_CREDITS, now, now,
-    ]], column_names=[
-        "user_id", "google_sub", "username", "email", "picture_url",
-        "credits", "created_at", "updated_at",
-    ])
-    return User(
-        user_id=user_id, google_sub=sub, username=name, email=email,
-        picture_url=picture, credits=DEFAULT_USER_CREDITS,
-        created_at=now, updated_at=now,
-    )
 
 
 def create_jwt(user: User) -> str:
