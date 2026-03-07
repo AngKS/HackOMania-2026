@@ -1,14 +1,11 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CreditDisplay } from "@/components/shared/credit-display";
 import { CountdownTimer } from "@/components/shared/countdown-timer";
-import {
-  getArticlesForTopic,
-  getRoundForArticle,
-} from "@/lib/data/fake";
+import { useArticles, useActiveRounds } from "@/lib/queries";
 import { TOPIC_LABELS, type Topic } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { Clock, Coins, Globe } from "lucide-react";
@@ -48,6 +45,9 @@ function CommunityVoteBar({ crediblePct }: { crediblePct: number }) {
 function TopicsContent() {
   const { user } = useUser();
   const searchParams = useSearchParams();
+  const { data: articles = [] } = useArticles();
+  const { data: activeRounds = [] } = useActiveRounds();
+
   const userTabs = (user.topics as Topic[]).filter(
     (t) => !FIXED_TABS.includes(t)
   );
@@ -57,7 +57,22 @@ function TopicsContent() {
     ALL_TABS.includes(initialTopic) ? initialTopic : "trending"
   );
 
-  const articles = getArticlesForTopic(activeTopic);
+  // Build article map and round map
+  const articleMap = useMemo(
+    () => new Map(articles.map((a) => [a.article_id, a])),
+    [articles]
+  );
+
+  // Get articles matching topic, with their rounds
+  const topicArticles = useMemo(() => {
+    return articles.filter((a) => a.topic === activeTopic);
+  }, [articles, activeTopic]);
+
+  // Map rounds by article_id
+  const roundsByArticle = useMemo(
+    () => new Map(activeRounds.map((r) => [r.article_id, r])),
+    [activeRounds]
+  );
 
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
@@ -104,30 +119,29 @@ function TopicsContent() {
 
       {/* Article list */}
       <div className="px-6 py-4 space-y-4 pb-24">
-        {articles.length === 0 ? (
+        {topicArticles.length === 0 ? (
           <div className="py-20 text-center text-[#A8A29E] text-sm">
             No articles in this topic yet.
           </div>
         ) : (
-          articles.map((article) => {
-            const round = getRoundForArticle(article.article_id);
-            if (!round) return null;
+          topicArticles.map((article) => {
+            const round = roundsByArticle.get(article.article_id);
 
-            const total = round.total_credits_staked;
+            const total = round?.total_credits_staked ?? 0;
             const crediblePct =
-              total > 0
+              total > 0 && round
                 ? Math.round((round.credible_credits / total) * 100)
                 : 50;
 
             return (
-              <Link key={article.article_id} href="/vote">
+              <Link key={article.article_id} href={round ? "/vote" : `/article/${article.article_id}`}>
                 <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3 hover:bg-[#FAFAF9] transition-colors cursor-pointer">
                   {/* Topic + status */}
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[10px] font-bold tracking-wider text-[#C2724A] uppercase">
                       {article.topic}
                     </span>
-                    {round.status === "open" && (
+                    {round?.status === "open" && (
                       <span className="px-2 py-0.5 rounded-md border border-[#C2724A]/30 font-credit text-[10px] font-semibold text-[#C2724A]">
                         OPEN
                       </span>
@@ -145,16 +159,18 @@ function TopicsContent() {
                   </p>
 
                   {/* Stats row */}
-                  <div className="flex items-center justify-between text-xs text-[#A8A29E] pt-1">
-                    <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      <CountdownTimer closesAt={round.closes_at} />
-                    </span>
-                    <CreditDisplay amount={round.total_credits_staked} size="sm" />
-                  </div>
-
-                  {/* Community vote */}
-                  <CommunityVoteBar crediblePct={crediblePct} />
+                  {round && (
+                    <>
+                      <div className="flex items-center justify-between text-xs text-[#A8A29E] pt-1">
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          <CountdownTimer closesAt={round.closes_at} />
+                        </span>
+                        <CreditDisplay amount={round.total_credits_staked} size="sm" />
+                      </div>
+                      <CommunityVoteBar crediblePct={crediblePct} />
+                    </>
+                  )}
                 </div>
               </Link>
             );

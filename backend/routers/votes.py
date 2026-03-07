@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
+from ..dependencies import get_current_user_id
 from ..schemas import CredibilityVote
 from ..services import vote_service
 
@@ -69,6 +70,20 @@ async def place_vote(round_id: UUID, body: PlaceVoteBody, request: Request):
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/{round_id}/my-vote")
+async def get_my_vote(
+    round_id: UUID,
+    request: Request,
+    user_id: UUID = Depends(get_current_user_id),
+):
+    """Return the current user's vote for a round, or null."""
+    client = request.app.state.ch_client
+    vote = vote_service.get_user_vote(client, user_id, round_id)
+    if vote is None:
+        return None
+    return vote.model_dump(mode="json")
 
 
 @router.get("/{round_id}/votes")

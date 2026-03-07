@@ -6,7 +6,7 @@ export function useUserVote(roundId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.votes.forRound(roundId!),
     queryFn: () => api.getUserVote(roundId!),
-    staleTime: Infinity,
+    staleTime: 30_000,
     enabled: !!roundId,
   });
 }

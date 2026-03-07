@@ -10,6 +10,7 @@ export function usePlaceVote() {
       qc.invalidateQueries({ queryKey: queryKeys.rounds.all });
       qc.invalidateQueries({ queryKey: queryKeys.user.current });
       qc.invalidateQueries({ queryKey: queryKeys.user.transactions });
+      qc.invalidateQueries({ queryKey: queryKeys.user.stats });
     },
   });
 }

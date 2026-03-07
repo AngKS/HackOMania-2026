@@ -7,7 +7,7 @@ export function useArticles() {
   return useQuery({
     queryKey: queryKeys.articles.all,
     queryFn: api.getArticles,
-    staleTime: Infinity,
+    staleTime: 30_000,
   });
 }
 
@@ -15,7 +15,7 @@ export function useArticle(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.articles.byId(id!),
     queryFn: () => api.getArticle(id!),
-    staleTime: Infinity,
+    staleTime: 30_000,
     enabled: !!id,
   });
 }
@@ -24,6 +24,15 @@ export function useArticlesByTopic(topic: Topic) {
   return useQuery({
     queryKey: queryKeys.articles.byTopic(topic),
     queryFn: () => api.getArticlesByTopic(topic),
-    staleTime: Infinity,
+    staleTime: 30_000,
+  });
+}
+
+export function useArticleBackSources(articleId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.articles.backSources(articleId!),
+    queryFn: () => api.getArticleBackSources(articleId!),
+    staleTime: 60_000,
+    enabled: !!articleId,
   });
 }

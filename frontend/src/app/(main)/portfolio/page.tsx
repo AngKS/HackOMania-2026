@@ -1,14 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   AreaChart,
   Area,
   XAxis,
   ResponsiveContainer,
 } from "recharts";
-import { CURRENT_USER } from "@/lib/data/fake";
 import { useUser } from "@/lib/user-context";
+import { useUserStats, useTransactions } from "@/lib/queries";
 import { useRouter } from "next/navigation";
 import {
   Coins,
@@ -25,117 +25,108 @@ import {
   LogIn,
 } from "lucide-react";
 
-// ── Portfolio demo stats ──
-const stats = {
-  winRate: 68,
-  totalBets: 47,
-  wins: 32,
-  losses: 15,
-  currentStreak: 5,
-  bestStreak: 9,
-  totalStaked: 4780,
-  totalWon: 2480,
-  totalLost: 2160,
-  netProfit: 320,
-  roi: 6.7,
-  avgBet: 102,
-};
-
-// ── P&L chart data ──
-const PNL_DATA = [
-  { label: "Feb 7", value: 0 },
-  { label: "Feb 14", value: 60 },
-  { label: "Feb 21", value: 140 },
-  { label: "Mar 1", value: 230 },
-  { label: "Mar 7", value: 320 },
-];
-
-// ── Bet history ──
-const BET_HISTORY = [
-  {
-    id: "1",
-    headline: "Tech Giant Reports Record AI Revenue",
-    isWin: true,
-    choice: "Credible",
-    source: "WSJ",
-    timeAgo: "2h ago",
-    staked: 100,
-    payout: 165,
-  },
-  {
-    id: "2",
-    headline: "Viral Video Shows New Species in Amazon",
-    isWin: false,
-    choice: "Credible",
-    source: "DailyBuzz",
-    timeAgo: "5h ago",
-    staked: 200,
-    payout: 0,
-  },
-  {
-    id: "3",
-    headline: "Central Bank Raises Interest Rates to 5.5%",
-    isWin: true,
-    choice: "Not Credible",
-    source: "Reuters",
-    timeAgo: "1d ago",
-    staked: 75,
-    payout: 130,
-  },
-];
-
 type Tab = "stats" | "profit" | "history";
-
-const STAT_CARDS = [
-  {
-    label: "WIN RATE",
-    value: `${stats.winRate}%`,
-    color: "#0D9488",
-    valueColor: "#0D9488",
-    icon: Target,
-  },
-  {
-    label: "TOTAL BETS",
-    value: stats.totalBets.toString(),
-    color: "#C2724A",
-    valueColor: "#292524",
-    icon: BarChart3,
-  },
-  {
-    label: "WINS / LOSSES",
-    value: `${stats.wins} / ${stats.losses}`,
-    color: "#0D9488",
-    valueColor: "#292524",
-    icon: Trophy,
-  },
-  {
-    label: "CURRENT STREAK",
-    value: stats.currentStreak.toString(),
-    color: "#C2724A",
-    valueColor: "#C2724A",
-    icon: Flame,
-  },
-  {
-    label: "TOTAL STAKED",
-    value: stats.totalStaked.toLocaleString(),
-    color: "#B8935A",
-    valueColor: "#292524",
-    icon: Coins,
-  },
-  {
-    label: "BEST STREAK",
-    value: stats.bestStreak.toString(),
-    color: "#B8935A",
-    valueColor: "#B8935A",
-    icon: Award,
-  },
-];
 
 export default function PortfolioPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [chartPeriod, setChartPeriod] = useState<"1W" | "1M" | "All">("1M");
   const { user, logout } = useUser();
+
+  const { data: userStats } = useUserStats();
+  const { data: transactions = [] } = useTransactions();
+
+  // Derive stats from backend data or use defaults
+  const stats = useMemo(() => {
+    if (userStats) {
+      return {
+        winRate: userStats.win_rate ?? 0,
+        totalBets: userStats.total_bets ?? 0,
+        wins: userStats.wins ?? 0,
+        losses: userStats.losses ?? 0,
+        currentStreak: userStats.current_streak ?? 0,
+        bestStreak: userStats.best_streak ?? 0,
+        totalStaked: userStats.total_staked ?? 0,
+        totalWon: userStats.total_won ?? 0,
+        totalLost: userStats.total_lost ?? 0,
+        netProfit: userStats.net_profit ?? 0,
+        roi: userStats.roi ?? 0,
+        avgBet: userStats.avg_bet ?? 0,
+      };
+    }
+    // Derive from transactions if no stats endpoint
+    const stakes = transactions.filter((t: any) => t.reason === "STAKE");
+    const wins = transactions.filter((t: any) => t.reason === "WIN");
+    const losses = transactions.filter((t: any) => t.reason === "LOSE");
+    const totalStaked = stakes.reduce((s: number, t: any) => s + Math.abs(t.amount), 0);
+    const totalWon = wins.reduce((s: number, t: any) => s + t.amount, 0);
+    const totalLost = losses.reduce((s: number, t: any) => s + Math.abs(t.amount), 0);
+    const totalBets = stakes.length;
+    const winCount = wins.length;
+    return {
+      winRate: totalBets > 0 ? Math.round((winCount / totalBets) * 100) : 0,
+      totalBets,
+      wins: winCount,
+      losses: losses.length,
+      currentStreak: 0,
+      bestStreak: 0,
+      totalStaked,
+      totalWon,
+      totalLost,
+      netProfit: totalWon - totalLost,
+      roi: totalStaked > 0 ? Math.round(((totalWon - totalLost) / totalStaked) * 1000) / 10 : 0,
+      avgBet: totalBets > 0 ? Math.round(totalStaked / totalBets) : 0,
+    };
+  }, [userStats, transactions]);
+
+  const isPositiveProfit = stats.netProfit >= 0;
+
+  // Build P&L chart from transactions
+  const pnlData = useMemo(() => {
+    if (transactions.length === 0) return [{ label: "Now", value: 0 }];
+    let cumulative = 0;
+    const points = transactions
+      .filter((t: any) => t.reason === "WIN" || t.reason === "LOSE" || t.reason === "STAKE")
+      .slice(-10)
+      .map((t: any) => {
+        if (t.reason === "WIN") cumulative += t.amount;
+        else if (t.reason === "LOSE" || t.reason === "STAKE") cumulative += t.amount;
+        const d = new Date(t.created_at);
+        return {
+          label: `${d.getMonth() + 1}/${d.getDate()}`,
+          value: cumulative,
+        };
+      });
+    return points.length > 0 ? points : [{ label: "Now", value: 0 }];
+  }, [transactions]);
+
+  // Build bet history from transactions
+  const betHistory = useMemo(() => {
+    const stakes = transactions.filter((t: any) => t.reason === "STAKE");
+    return stakes.slice(0, 20).map((t: any) => ({
+      id: t.tx_id,
+      headline: `Round ${t.round_id?.slice(0, 8) ?? "—"}`,
+      staked: Math.abs(t.amount),
+      timeAgo: timeAgo(t.created_at),
+      // Find matching win/loss
+      isWin: transactions.some(
+        (w: any) => w.round_id === t.round_id && w.reason === "WIN"
+      ),
+      payout:
+        transactions.find(
+          (w: any) => w.round_id === t.round_id && w.reason === "WIN"
+        )?.amount ?? 0,
+    }));
+  }, [transactions]);
+
+  const STAT_CARDS = [
+    { label: "WIN RATE", value: `${stats.winRate}%`, color: "#0D9488", valueColor: "#0D9488", icon: Target },
+    { label: "TOTAL BETS", value: stats.totalBets.toString(), color: "#C2724A", valueColor: "#292524", icon: BarChart3 },
+    { label: "WINS / LOSSES", value: `${stats.wins} / ${stats.losses}`, color: "#0D9488", valueColor: "#292524", icon: Trophy },
+    { label: "CURRENT STREAK", value: stats.currentStreak.toString(), color: "#C2724A", valueColor: "#C2724A", icon: Flame },
+    { label: "TOTAL STAKED", value: stats.totalStaked.toLocaleString(), color: "#B8935A", valueColor: "#292524", icon: Coins },
+    { label: "BEST STREAK", value: stats.bestStreak.toString(), color: "#B8935A", valueColor: "#B8935A", icon: Award },
+  ];
 
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
@@ -157,15 +148,15 @@ export default function PortfolioPage() {
         <div className="flex items-center gap-3.5">
           <div className="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-[#C2724A] to-[#B8935A] flex items-center justify-center">
             <span className="text-xl font-bold text-white" style={{ fontFamily: "DM Sans, sans-serif" }}>
-              {user.username.slice(0, 2).toUpperCase()}
+              {(user.username || "?").slice(0, 2).toUpperCase()}
             </span>
           </div>
           <div>
             <h2 className="text-lg font-bold text-[#292524]" style={{ fontFamily: "DM Sans, sans-serif" }}>
-              {user.username}
+              {user.username || "Guest"}
             </h2>
             <p className="font-credit text-[11px] text-[#A8A29E]">
-              Joined Jan 2026
+              {user.email || "Not logged in"}
             </p>
           </div>
         </div>
@@ -219,7 +210,7 @@ export default function PortfolioPage() {
                 NET P/L
               </p>
               <p className="font-credit text-xl font-bold text-white">
-                +{stats.netProfit}
+                {isPositiveProfit ? "+" : ""}{stats.netProfit}
               </p>
             </div>
           </div>
@@ -243,7 +234,7 @@ export default function PortfolioPage() {
           ))}
         </div>
 
-        {/* ─── Stats Tab ─── */}
+        {/* Stats Tab */}
         {activeTab === "stats" && (
           <div className="space-y-2">
             {[0, 2, 4].map((startIdx) => (
@@ -255,23 +246,19 @@ export default function PortfolioPage() {
                       key={card.label}
                       className="flex-1 flex flex-col items-center gap-2 rounded-[14px] bg-white border border-[#E7E5E4] px-3.5 pt-0 pb-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)] overflow-hidden"
                     >
-                      {/* Accent bar */}
                       <div
                         className="w-full h-[3px] rounded-t-[3px]"
                         style={{ backgroundColor: card.color }}
                       />
-                      {/* Icon circle */}
                       <div
                         className="w-7 h-7 rounded-full flex items-center justify-center mt-2"
                         style={{ backgroundColor: card.color + "26" }}
                       >
                         <Icon className="w-4 h-4" style={{ color: card.color }} />
                       </div>
-                      {/* Label */}
                       <span className="font-credit text-[9px] font-medium tracking-[0.5px] text-[#A8A29E]">
                         {card.label}
                       </span>
-                      {/* Value */}
                       <span
                         className="font-credit text-[26px] font-bold"
                         style={{ color: card.valueColor, letterSpacing: -1 }}
@@ -283,29 +270,29 @@ export default function PortfolioPage() {
                 })}
               </div>
             ))}
-            <p className="text-[13px] font-medium text-[#78716C] text-center pt-2" style={{ fontFamily: "DM Sans, sans-serif" }}>
-              You are in the top 15% of predictors!
-            </p>
+            {stats.totalBets > 0 && (
+              <p className="text-[13px] font-medium text-[#78716C] text-center pt-2" style={{ fontFamily: "DM Sans, sans-serif" }}>
+                {stats.winRate >= 60 ? "Great prediction accuracy!" : "Keep staking to improve your stats!"}
+              </p>
+            )}
           </div>
         )}
 
-        {/* ─── Profit Tab ─── */}
+        {/* Profit Tab */}
         {activeTab === "profit" && (
           <div className="space-y-5">
-            {/* P&L Chart Card */}
             <div className="rounded-2xl bg-white border border-[#E7E5E4] p-4 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
-              {/* Chart Header */}
               <div className="flex items-center justify-between mb-2">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-[#292524]" style={{ fontFamily: "DM Sans, sans-serif" }}>
                     Cumulative P&L
                   </p>
                   <div className="flex items-center gap-2">
-                    <span className="font-credit text-xl font-bold text-[#0D9488]">
-                      +{stats.netProfit}
+                    <span className={`font-credit text-xl font-bold ${isPositiveProfit ? "text-[#0D9488]" : "text-[#C2724A]"}`}>
+                      {isPositiveProfit ? "+" : ""}{stats.netProfit}
                     </span>
-                    <span className="font-credit text-xs font-medium text-[#0D9488]">
-                      +{stats.roi}%
+                    <span className={`font-credit text-xs font-medium ${isPositiveProfit ? "text-[#0D9488]" : "text-[#C2724A]"}`}>
+                      {isPositiveProfit ? "+" : ""}{stats.roi}%
                     </span>
                   </div>
                 </div>
@@ -327,14 +314,13 @@ export default function PortfolioPage() {
                 </div>
               </div>
 
-              {/* Chart */}
               <div className="rounded-xl overflow-hidden bg-[#FAFAF9]">
                 <ResponsiveContainer width="100%" height={150}>
-                  <AreaChart data={PNL_DATA} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                  <AreaChart data={pnlData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                     <defs>
                       <linearGradient id="pnlGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#0D9488" stopOpacity={0.15} />
-                        <stop offset="100%" stopColor="#0D9488" stopOpacity={0} />
+                        <stop offset="0%" stopColor={isPositiveProfit ? "#0D9488" : "#C2724A"} stopOpacity={0.15} />
+                        <stop offset="100%" stopColor={isPositiveProfit ? "#0D9488" : "#C2724A"} stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <XAxis
@@ -347,11 +333,11 @@ export default function PortfolioPage() {
                     <Area
                       type="monotone"
                       dataKey="value"
-                      stroke="#0D9488"
+                      stroke={isPositiveProfit ? "#0D9488" : "#C2724A"}
                       strokeWidth={2.5}
                       fill="url(#pnlGradient)"
                       dot={false}
-                      activeDot={{ r: 5, fill: "#0D9488", stroke: "#fff", strokeWidth: 2.5 }}
+                      activeDot={{ r: 5, fill: isPositiveProfit ? "#0D9488" : "#C2724A", stroke: "#fff", strokeWidth: 2.5 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -364,7 +350,6 @@ export default function PortfolioPage() {
                 PROFIT BREAKDOWN
               </p>
 
-              {/* Total Won / Total Lost */}
               <div className="flex gap-2">
                 <div className="flex-1 flex flex-col items-center gap-2 rounded-[14px] bg-white border border-[#E7E5E4] px-3.5 pt-0 pb-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)] overflow-hidden">
                   <div className="w-full h-[3px] rounded-t-[3px] bg-[#0D9488]" />
@@ -392,22 +377,20 @@ export default function PortfolioPage() {
                 </div>
               </div>
 
-              {/* Net Profit Row */}
               <div className="flex items-center justify-between rounded-[14px] bg-white border border-[#E7E5E4] px-[18px] py-4 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
                 <div className="flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-full flex items-center justify-center bg-[#0D9488]/10">
-                    <TrendingUp className="w-3 h-3 text-[#0D9488]" />
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center ${isPositiveProfit ? "bg-[#0D9488]/10" : "bg-[#C2724A]/10"}`}>
+                    {isPositiveProfit ? <TrendingUp className="w-3 h-3 text-[#0D9488]" /> : <TrendingDown className="w-3 h-3 text-[#C2724A]" />}
                   </div>
                   <span className="text-sm font-semibold text-[#78716C]" style={{ fontFamily: "DM Sans, sans-serif" }}>
                     Net Profit
                   </span>
                 </div>
-                <span className="font-credit text-[22px] font-bold text-[#0D9488]">
-                  +{stats.netProfit}
+                <span className={`font-credit text-[22px] font-bold ${isPositiveProfit ? "text-[#0D9488]" : "text-[#C2724A]"}`}>
+                  {isPositiveProfit ? "+" : ""}{stats.netProfit}
                 </span>
               </div>
 
-              {/* ROI / Avg Bet */}
               <div className="flex gap-2">
                 <div className="flex-1 flex flex-col items-center gap-1 rounded-[14px] bg-white border border-[#E7E5E4] p-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
                   <div className="w-6 h-6 rounded-full flex items-center justify-center bg-[#B8935A]/13">
@@ -416,8 +399,8 @@ export default function PortfolioPage() {
                   <span className="font-credit text-[9px] font-medium tracking-[0.5px] text-[#A8A29E]">
                     ROI
                   </span>
-                  <span className="font-credit text-xl font-bold text-[#0D9488]" style={{ letterSpacing: -0.5 }}>
-                    +{stats.roi}%
+                  <span className={`font-credit text-xl font-bold ${isPositiveProfit ? "text-[#0D9488]" : "text-[#C2724A]"}`} style={{ letterSpacing: -0.5 }}>
+                    {isPositiveProfit ? "+" : ""}{stats.roi}%
                   </span>
                 </div>
                 <div className="flex-1 flex flex-col items-center gap-1 rounded-[14px] bg-white border border-[#E7E5E4] p-3.5 shadow-[0_4px_16px_rgba(41,37,36,0.024)]">
@@ -436,10 +419,9 @@ export default function PortfolioPage() {
           </div>
         )}
 
-        {/* ─── History Tab ─── */}
+        {/* History Tab */}
         {activeTab === "history" && (
           <div className="space-y-3">
-            {/* Header */}
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-[#292524]" style={{ fontFamily: "DM Sans, sans-serif" }}>
                 Bet History
@@ -449,64 +431,64 @@ export default function PortfolioPage() {
               </span>
             </div>
 
-            {/* Bet Cards */}
-            {BET_HISTORY.map((bet) => (
-              <div
-                key={bet.id}
-                className="flex items-center gap-3 rounded-xl bg-white border border-[#E7E5E4] px-3.5 py-3"
-              >
-                {/* Icon */}
+            {betHistory.length === 0 ? (
+              <div className="py-12 text-center">
+                <p className="text-sm text-[#A8A29E]">No bets yet. Start staking to see your history!</p>
+              </div>
+            ) : (
+              betHistory.map((bet: any) => (
                 <div
-                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                    bet.isWin ? "bg-[#0D9488]/13" : "bg-[#C2724A]/8"
-                  }`}
+                  key={bet.id}
+                  className="flex items-center gap-3 rounded-xl bg-white border border-[#E7E5E4] px-3.5 py-3"
                 >
-                  {bet.isWin ? (
-                    <TrendingUp className="w-4 h-4 text-[#0D9488]" />
-                  ) : (
-                    <TrendingDown className="w-4 h-4 text-[#C2724A]" />
-                  )}
-                </div>
-
-                {/* Info */}
-                <div className="flex-1 min-w-0 space-y-1">
-                  <p className="text-[13px] font-semibold text-[#292524] truncate" style={{ fontFamily: "DM Sans, sans-serif" }}>
-                    {bet.headline}
-                  </p>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[9px] font-medium ${
-                        bet.isWin
-                          ? "bg-[#0D9488]/13 text-[#0D9488]"
-                          : "bg-[#C2724A]/10 text-[#C2724A]"
-                      }`}
-                    >
-                      {bet.choice}
-                    </span>
-                    <span className="font-credit text-[9px] text-[#A8A29E]">
-                      {bet.source} &middot; {bet.timeAgo}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Right */}
-                <div className="text-right shrink-0 space-y-0.5">
-                  <p className="font-credit text-xs font-medium text-[#78716C]">
-                    -{bet.staked}
-                  </p>
-                  <p
-                    className={`font-credit text-sm font-bold ${
-                      bet.isWin ? "text-[#0D9488]" : "text-[#C2724A]"
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      bet.isWin ? "bg-[#0D9488]/13" : "bg-[#C2724A]/8"
                     }`}
                   >
-                    {bet.isWin ? `+${bet.payout}` : bet.payout.toString()}
-                  </p>
+                    {bet.isWin ? (
+                      <TrendingUp className="w-4 h-4 text-[#0D9488]" />
+                    ) : (
+                      <TrendingDown className="w-4 h-4 text-[#C2724A]" />
+                    )}
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <p className="text-[13px] font-semibold text-[#292524] truncate" style={{ fontFamily: "DM Sans, sans-serif" }}>
+                      {bet.headline}
+                    </p>
+                    <span className="font-credit text-[9px] text-[#A8A29E]">
+                      {bet.timeAgo}
+                    </span>
+                  </div>
+
+                  <div className="text-right shrink-0 space-y-0.5">
+                    <p className="font-credit text-xs font-medium text-[#78716C]">
+                      -{bet.staked}
+                    </p>
+                    <p
+                      className={`font-credit text-sm font-bold ${
+                        bet.isWin ? "text-[#0D9488]" : "text-[#C2724A]"
+                      }`}
+                    >
+                      {bet.isWin ? `+${bet.payout}` : "0"}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }

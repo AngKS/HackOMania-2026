@@ -2,7 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getArticle, getRoundForArticle, getSource, SOURCES, getCommentsForArticle } from "@/lib/data/fake";
+import {
+  useArticle,
+  useRoundForArticle,
+  useSources,
+  useCommentsForArticle,
+  useArticleBackSources,
+  usePostComment,
+  useUpvoteComment,
+} from "@/lib/queries";
 import {
   ArrowLeft,
   Clock,
@@ -30,31 +38,43 @@ export default function ArticleViewPage() {
   const router = useRouter();
   const { user } = useUser();
   const articleId = params.id as string;
-  const article = getArticle(articleId);
-  const round = article ? getRoundForArticle(article.article_id) : null;
-  const source = article ? getSource(article.source_id) : null;
 
-  const [canVote, setCanVote] = useState(false);
+  const { data: article, isLoading: articleLoading } = useArticle(articleId);
+  const { data: round } = useRoundForArticle(articleId);
+  const { data: sources = [] } = useSources();
+  const { data: fetchedComments = [] } = useCommentsForArticle(articleId);
+  const { data: backSources = [] } = useArticleBackSources(articleId);
+  const postComment = usePostComment();
+  const upvoteComment = useUpvoteComment();
+
+  const source = article
+    ? sources.find((s: any) => s.source_id === article.source_id) ?? null
+    : null;
+
+  const [canVote, setCanVote] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
 
-  // Comments state — load from fake data and allow local additions
-  const [comments, setComments] = useState<Comment[]>([]);
+  // Local comment state (merge fetched + local additions)
+  const [localComments, setLocalComments] = useState<Comment[]>([]);
   const [upvotedIds, setUpvotedIds] = useState<Set<string>>(new Set());
   const [commentText, setCommentText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    setComments(getCommentsForArticle(articleId));
-  }, [articleId]);
+    setLocalComments(fetchedComments);
+  }, [fetchedComments]);
+
+  const comments = localComments;
 
   function handleUpvote(commentId: string) {
     if (upvotedIds.has(commentId)) return;
     setUpvotedIds((prev) => new Set(prev).add(commentId));
-    setComments((prev) =>
+    setLocalComments((prev) =>
       prev.map((c) =>
         c.comment_id === commentId ? { ...c, upvotes: c.upvotes + 1 } : c
       )
     );
+    upvoteComment.mutate({ articleId, commentId });
   }
 
   function handleSubmitComment() {
@@ -64,22 +84,27 @@ export default function ArticleViewPage() {
     const newComment: Comment = {
       comment_id: `local-${Date.now()}`,
       article_id: articleId,
-      user_id: "local-user",
+      user_id: user.userId || "local-user",
       username: user.username || "you",
       content: trimmed,
       upvotes: 0,
       created_at: new Date().toISOString(),
     };
-    setComments((prev) => [newComment, ...prev]);
+    setLocalComments((prev) => [newComment, ...prev]);
     setCommentText("");
-    setTimeout(() => setIsSubmitting(false), 300);
+    postComment.mutate(
+      {
+        articleId,
+        userId: user.userId || "local-user",
+        content: trimmed,
+      },
+      {
+        onSettled: () => setIsSubmitting(false),
+      }
+    );
   }
 
-  // Pick some "back sources" to show when settled
   const isSettled = round?.status === "settled";
-  const backSources = isSettled
-    ? SOURCES.filter((s) => s.is_credible).slice(0, 3)
-    : [];
 
   const crediblePct =
     round && round.total_credits_staked > 0
@@ -98,7 +123,15 @@ export default function ArticleViewPage() {
     return () => observer.disconnect();
   }, []);
 
-  if (!article || !round) {
+  if (articleLoading) {
+    return (
+      <div className="min-h-dvh bg-[#FAFAF9] flex items-center justify-center">
+        <div className="h-8 w-8 border-2 border-[#C2724A] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!article) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-[#A8A29E]">
         Article not found
@@ -126,17 +159,23 @@ export default function ArticleViewPage() {
           <span className="px-2.5 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[10px] font-bold tracking-wider text-[#C2724A] uppercase">
             {article.topic}
           </span>
-          {round.status === "open" && (
+          {round?.status === "open" && (
             <span className="px-2 py-0.5 rounded-md border border-[#C2724A]/30 font-credit text-[10px] font-semibold text-[#C2724A]">
               LIVE
             </span>
           )}
-          <div className="ml-auto flex items-center gap-1 text-xs text-[#A8A29E]">
-            <Clock className="h-3 w-3" />
-            <span className="font-credit">
-              {round.status === "open" ? <CountdownTimer closesAt={round.closes_at} /> : "Settled"}
-            </span>
-          </div>
+          {round && (
+            <div className="ml-auto flex items-center gap-1 text-xs text-[#A8A29E]">
+              <Clock className="h-3 w-3" />
+              <span className="font-credit">
+                {round.status === "open" ? (
+                  <CountdownTimer closesAt={round.closes_at} />
+                ) : (
+                  "Settled"
+                )}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Headline */}
@@ -146,7 +185,7 @@ export default function ArticleViewPage() {
 
         {/* Article text */}
         <div className="space-y-4 mb-8">
-          {article.article_text.split("\n\n").map((paragraph, i) => (
+          {article.article_text.split("\n\n").map((paragraph: string, i: number) => (
             <p
               key={i}
               className="text-sm leading-relaxed text-[#292524]/85"
@@ -176,9 +215,9 @@ export default function ArticleViewPage() {
               BACK SOURCES
             </p>
             <div className="flex flex-wrap gap-2">
-              {backSources.map((s) => (
+              {backSources.map((s: any) => (
                 <span
-                  key={s.source_id}
+                  key={s.source_id || s.name}
                   className="px-3 py-1.5 rounded-lg bg-[#F1F1F1] text-xs text-[#78716C] font-medium"
                 >
                   {s.name}
@@ -186,46 +225,48 @@ export default function ArticleViewPage() {
               ))}
               {source && (
                 <span className="px-3 py-1.5 rounded-lg bg-[#F1F1F1] text-xs text-[#78716C] font-medium">
-                  {source.domain}
+                  {source.domain ?? source.name}
                 </span>
+              )}
+              {backSources.length === 0 && !source && (
+                <span className="text-xs text-[#A8A29E]">No back-sources found</span>
               )}
             </div>
           </div>
         )}
 
         {/* Community vote */}
-        <div className="space-y-2 mb-4">
-          <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E]">
-            COMMUNITY VOTE
-          </p>
-          <div className="flex rounded overflow-hidden bg-[#F1F1F1] h-7">
-            <div
-              className="flex items-center justify-center bg-[#C2724A] transition-all"
-              style={{ width: `${crediblePct}%` }}
-            >
-              <span className="font-credit text-[11px] font-semibold text-white">
-                {crediblePct}% Credible
-              </span>
+        {round && (
+          <div className="space-y-2 mb-4">
+            <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E]">
+              COMMUNITY VOTE
+            </p>
+            <div className="flex rounded overflow-hidden bg-[#F1F1F1] h-7">
+              <div
+                className="flex items-center justify-center bg-[#C2724A] transition-all"
+                style={{ width: `${crediblePct}%` }}
+              >
+                <span className="font-credit text-[11px] font-semibold text-white">
+                  {crediblePct}% Credible
+                </span>
+              </div>
+              <div className="flex items-center justify-center flex-1" />
             </div>
-            <div className="flex items-center justify-center flex-1" />
           </div>
-        </div>
+        )}
 
         {/* Read prompt */}
-        {!canVote && (
+        {!canVote && round?.status === "open" && (
           <p className="text-center text-xs text-[#A8A29E] mb-2">
             Ready to stake your verdict?
           </p>
         )}
 
-        {/* ── Comments Section ── */}
+        {/* Comments Section */}
         <div className="mt-8 space-y-4">
-          {/* Section header */}
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-[#78716C]" />
-            <h2 className="text-sm font-bold text-[#292524]">
-              Discussion
-            </h2>
+            <h2 className="text-sm font-bold text-[#292524]">Discussion</h2>
             {comments.length > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-[#F1F1F1] font-credit text-[11px] font-semibold text-[#78716C]">
                 {comments.length}
@@ -238,17 +279,25 @@ export default function ArticleViewPage() {
             <textarea
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Share your analysis…"
+              placeholder="Share your analysis..."
               rows={3}
               className="w-full px-4 pt-3 pb-2 text-sm text-[#292524] placeholder:text-[#A8A29E] bg-transparent resize-none outline-none"
             />
             <div className="flex items-center justify-between px-3 pb-2.5">
-              <span className={`font-credit text-[10px] ${commentText.length > 280 ? "text-[#C2724A]" : "text-[#A8A29E]"}`}>
+              <span
+                className={`font-credit text-[10px] ${
+                  commentText.length > 280 ? "text-[#C2724A]" : "text-[#A8A29E]"
+                }`}
+              >
                 {commentText.length}/280
               </span>
               <button
                 onClick={handleSubmitComment}
-                disabled={!commentText.trim() || commentText.length > 280 || isSubmitting}
+                disabled={
+                  !commentText.trim() ||
+                  commentText.length > 280 ||
+                  isSubmitting
+                }
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C2724A] text-white text-[12px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
               >
                 <Send className="h-3 w-3" />
@@ -264,14 +313,13 @@ export default function ArticleViewPage() {
             </p>
           ) : (
             <div className="space-y-3">
-              {comments.map((comment) => {
+              {comments.map((comment: Comment) => {
                 const hasUpvoted = upvotedIds.has(comment.comment_id);
                 return (
                   <div
                     key={comment.comment_id}
                     className="rounded-xl border border-[#E7E5E4] bg-white p-4 space-y-2"
                   >
-                    {/* Author row */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#C2724A] to-[#B8935A] flex items-center justify-center shrink-0">
@@ -288,12 +336,10 @@ export default function ArticleViewPage() {
                       </span>
                     </div>
 
-                    {/* Content */}
                     <p className="text-[13px] leading-relaxed text-[#292524]/85">
                       {comment.content}
                     </p>
 
-                    {/* Upvote */}
                     <button
                       onClick={() => handleUpvote(comment.comment_id)}
                       className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
@@ -302,7 +348,11 @@ export default function ArticleViewPage() {
                           : "text-[#A8A29E] hover:text-[#78716C]"
                       }`}
                     >
-                      <ThumbsUp className={`h-3.5 w-3.5 ${hasUpvoted ? "fill-[#C2724A]" : ""}`} />
+                      <ThumbsUp
+                        className={`h-3.5 w-3.5 ${
+                          hasUpvoted ? "fill-[#C2724A]" : ""
+                        }`}
+                      />
                       <span className="font-credit">{comment.upvotes}</span>
                     </button>
                   </div>
@@ -316,21 +366,24 @@ export default function ArticleViewPage() {
       {/* Fixed bottom CTA */}
       <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-[#E7E5E4] bg-[#FAFAF9]/90 backdrop-blur-xl px-5 py-4 safe-bottom">
         <div className="mx-auto max-w-2xl">
-          {round.status !== "open" ? (
-            /* ── Closed / Settled: show result, no staking ── */
+          {!round || round.status !== "open" ? (
             <div className="flex items-center justify-between rounded-xl bg-[#F1F1F1] border border-[#E7E5E4] px-4 h-12">
               <div className="flex items-center gap-2 text-[#78716C]">
                 <Lock className="h-4 w-4" />
-                <span className="text-sm font-medium">Market closed</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-credit text-sm font-bold text-[#0D9488]">
-                  {crediblePct}% Credible
-                </span>
-                <span className="font-credit text-xs text-[#A8A29E]">
-                  final
+                <span className="text-sm font-medium">
+                  {round ? "Market closed" : "No active round"}
                 </span>
               </div>
+              {round && (
+                <div className="flex items-center gap-1.5">
+                  <span className="font-credit text-sm font-bold text-[#0D9488]">
+                    {crediblePct}% Credible
+                  </span>
+                  <span className="font-credit text-xs text-[#A8A29E]">
+                    final
+                  </span>
+                </div>
+              )}
             </div>
           ) : canVote ? (
             <button

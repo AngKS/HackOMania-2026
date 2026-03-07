@@ -1,94 +1,253 @@
 import axios from "axios";
+import type { Topic, Round, Article, Comment } from "@/lib/schemas";
+import { getToken } from "@/lib/auth";
 import {
-  ArticleSchema,
-  RoundSchema,
-  SourceSchema,
-  CommentSchema,
-  VoteSchema,
-  CreditTransactionSchema,
-  UserSchema,
-} from "@/lib/schemas";
-import type { Topic } from "@/lib/schemas";
-import {
-  ARTICLES,
-  ROUNDS,
-  SOURCES,
-  COMMENTS,
-  USER_VOTES,
-  TRANSACTIONS,
-  CURRENT_USER,
   PUBLISHERS,
   LANGUAGES,
   MAP_PUBLISHERS,
   SECTOR_CONFIG,
-  getActiveRounds,
-  getSettledRounds,
-  getArticlesForTopic,
-  getCommentsForArticle,
-  getRecentComments,
 } from "@/lib/data/fake";
 
-// Axios instance — point to backend when ready
+// Axios instance pointed at backend
 export const http = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000",
   timeout: 10_000,
   headers: { "Content-Type": "application/json" },
 });
 
-// ── Data layer ──
-// Currently returns fake data wrapped in Promises.
-// When backend is ready, swap each method to:
-//   http.get('/api/articles').then(r => ArticleSchema.array().parse(r.data))
+// Attach JWT token to every request
+http.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Build tallies from backend's 2-choice credits
+function buildTallies(credible_credits: number, not_credible_credits: number) {
+  return {
+    credible: credible_credits,
+    mostly_credible: 0,
+    misleading: 0,
+    not_credible: not_credible_credits,
+    satire: 0,
+  };
+}
+
+// Convert backend round response (which wraps round + odds) to flat Round shape
+function flattenRound(data: { round: any; odds: any }): Round {
+  const r = data.round;
+  const credible = data.odds?.credible_credits ?? r.credible_credits ?? 0;
+  const notCredible =
+    data.odds?.not_credible_credits ?? r.not_credible_credits ?? 0;
+  return {
+    round_id: r.round_id,
+    article_id: r.article_id,
+    opens_at: r.opens_at,
+    closes_at: r.closes_at,
+    status: r.status,
+    result: r.result,
+    total_credits_staked: r.total_credits_staked,
+    credible_credits: credible,
+    not_credible_credits: notCredible,
+    tallies: buildTallies(credible, notCredible),
+  };
+}
+
+// Enrich article with defaults for fields backend may not send
+function enrichArticle(a: any): Article {
+  return {
+    ...a,
+    topic: a.topic ?? a.tags?.[0] ?? "news",
+    image_url: a.image_url ?? null,
+    published_date: a.published_date ?? null,
+  };
+}
 
 export const api = {
-  // Articles
-  getArticles: () => Promise.resolve(ARTICLES),
-  getArticle: (id: string) =>
-    Promise.resolve(ARTICLES.find((a) => a.article_id === id) ?? null),
-  getArticlesByTopic: (topic: Topic) =>
-    Promise.resolve(getArticlesForTopic(topic)),
+  // ── Articles ──
+  getArticles: (): Promise<Article[]> =>
+    http.get("/articles").then((r) => r.data.map(enrichArticle)),
 
-  // Rounds
-  getRounds: () => Promise.resolve(ROUNDS),
-  getRound: (id: string) =>
-    Promise.resolve(ROUNDS.find((r) => r.round_id === id) ?? null),
-  getActiveRounds: () => Promise.resolve(getActiveRounds()),
-  getSettledRounds: () => Promise.resolve(getSettledRounds()),
-  getRoundForArticle: (articleId: string) =>
-    Promise.resolve(ROUNDS.find((r) => r.article_id === articleId) ?? null),
+  getArticle: (id: string): Promise<Article | null> =>
+    http
+      .get(`/articles/${id}`)
+      .then((r) => {
+        if (!r.data) return null;
+        return enrichArticle(r.data.article ?? r.data);
+      })
+      .catch(() => null),
 
-  // Sources
-  getSources: () => Promise.resolve(SOURCES),
-  getSource: (id: string) =>
-    Promise.resolve(SOURCES.find((s) => s.source_id === id) ?? null),
+  getArticleDetails: (
+    id: string
+  ): Promise<{
+    article: Article;
+    source: any;
+    chain: any[];
+    credibility: any;
+  } | null> =>
+    http
+      .get(`/articles/${id}`)
+      .then((r) => {
+        if (!r.data) return null;
+        return {
+          ...r.data,
+          article: enrichArticle(r.data.article),
+        };
+      })
+      .catch(() => null),
 
-  // Comments
-  getCommentsForArticle: (articleId: string) =>
-    Promise.resolve(getCommentsForArticle(articleId)),
-  getRecentComments: (limit: number) =>
-    Promise.resolve(getRecentComments(limit)),
+  getArticlesByTopic: (topic: Topic): Promise<Article[]> =>
+    http
+      .get("/articles")
+      .then((r) =>
+        r.data.map(enrichArticle).filter((a: Article) => a.topic === topic)
+      ),
 
-  // Votes
-  getUserVote: (roundId: string) =>
-    Promise.resolve(USER_VOTES.find((v) => v.round_id === roundId) ?? null),
+  // ── Rounds ──
+  getActiveRounds: (): Promise<Round[]> =>
+    http
+      .get("/rounds/active")
+      .then((r) => [flattenRound(r.data)])
+      .catch(() => []),
 
-  // User
-  getCurrentUser: () => Promise.resolve(CURRENT_USER),
-  getTransactions: () => Promise.resolve(TRANSACTIONS),
+  getSettledRounds: (): Promise<Round[]> =>
+    http.get("/settlement/history").then((r) =>
+      r.data.map((round: any) => ({
+        round_id: round.round_id,
+        article_id: round.article_id,
+        opens_at: round.opens_at,
+        closes_at: round.closes_at,
+        status: round.status,
+        result: round.result,
+        total_credits_staked: round.total_credits_staked,
+        credible_credits: round.credible_credits,
+        not_credible_credits: round.not_credible_credits,
+        tallies: buildTallies(
+          round.credible_credits,
+          round.not_credible_credits
+        ),
+      }))
+    ),
 
-  // Reference data
+  getRounds: (): Promise<Round[]> =>
+    http
+      .get("/rounds/active")
+      .then((r) => [flattenRound(r.data)])
+      .catch(() => []),
+
+  getRound: (id: string): Promise<Round | null> =>
+    http
+      .get(`/rounds/${id}`)
+      .then((r) => flattenRound(r.data))
+      .catch(() => null),
+
+  getRoundForArticle: (articleId: string): Promise<Round | null> =>
+    http
+      .get(`/articles/${articleId}/round`)
+      .then((r) => flattenRound(r.data))
+      .catch(() => null),
+
+  // ── Back-sources ──
+  getArticleBackSources: (articleId: string): Promise<any[]> =>
+    http
+      .get(`/articles/${articleId}/backsources`)
+      .then((r) => r.data?.backsources ?? r.data ?? [])
+      .catch(() => []),
+
+  // ── Sources ──
+  getSources: (): Promise<any[]> =>
+    http.get("/sources").then((r) => r.data),
+  getSource: (id: string): Promise<any | null> => Promise.resolve(null),
+
+  // ── Comments ──
+  getCommentsForArticle: (articleId: string): Promise<Comment[]> =>
+    http
+      .get(`/articles/${articleId}/comments`)
+      .then((r) => r.data)
+      .catch(() => []),
+
+  getRecentComments: (limit: number): Promise<Comment[]> =>
+    Promise.resolve([]),
+
+  // ── Votes ──
+  getUserVote: (roundId: string): Promise<any | null> =>
+    http
+      .get(`/rounds/${roundId}/my-vote`)
+      .then((r) => r.data)
+      .catch(() => null),
+
+  // ── User ──
+  getCurrentUser: (): Promise<any | null> =>
+    http
+      .get("/users/me")
+      .then((r) => r.data)
+      .catch(() => null),
+
+  getTransactions: () =>
+    http
+      .get("/users/me/transactions")
+      .then((r) => r.data)
+      .catch(() => []),
+
+  getUserStats: (): Promise<any> =>
+    http
+      .get("/users/me/stats")
+      .then((r) => r.data)
+      .catch(() => null),
+
+  // ── Reference data (frontend constants) ──
   getPublishers: () => Promise.resolve(PUBLISHERS),
   getLanguages: () => Promise.resolve(LANGUAGES),
   getMapPublishers: () => Promise.resolve(MAP_PUBLISHERS),
   getSectorConfig: () => Promise.resolve(SECTOR_CONFIG),
 
-  // ── Mutations (ready for backend) ──
-  placeVote: (data: { roundId: string; choice: string; creditsStaked: number }) =>
-    Promise.resolve({ success: true, ...data }),
+  // ── Mutations ──
+  placeVote: (data: {
+    roundId: string;
+    userId: string;
+    choice: string;
+    creditsStaked: number;
+  }) =>
+    http
+      .post(`/rounds/${data.roundId}/vote`, {
+        user_id: data.userId,
+        vote_choice: data.choice,
+        credits_staked: data.creditsStaked,
+      })
+      .then((r) => r.data),
 
-  postComment: (data: { articleId: string; content: string }) =>
-    Promise.resolve({ success: true, commentId: crypto.randomUUID(), ...data }),
+  postComment: (data: {
+    articleId: string;
+    userId: string;
+    content: string;
+    parentCommentId?: string | null;
+  }) =>
+    http
+      .post(`/articles/${data.articleId}/comments`, {
+        user_id: data.userId,
+        content: data.content,
+        parent_comment_id: data.parentCommentId ?? null,
+      })
+      .then((r) => r.data),
 
-  upvoteComment: (commentId: string) =>
-    Promise.resolve({ success: true, commentId }),
+  upvoteComment: (data: { articleId: string; commentId: string }) =>
+    http
+      .post(
+        `/articles/${data.articleId}/comments/${data.commentId}/upvote`
+      )
+      .then((r) => r.data),
+
+  // ── Auth ──
+  devLogin: (email?: string, name?: string) =>
+    http
+      .post("/auth/dev-login", {
+        email: email ?? "testuser@example.com",
+        name: name ?? "Test User",
+      })
+      .then((r) => r.data),
+
+  googleLogin: (credential: string) =>
+    http.post("/auth/google", { credential }).then((r) => r.data),
 };

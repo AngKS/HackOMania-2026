@@ -34,6 +34,16 @@ async def get_article_details(article_id: UUID, request: Request):
     return details
 
 
+@router.get("/{article_id}/round")
+async def get_article_round(article_id: UUID, request: Request):
+    """Return the latest round for an article, with odds."""
+    client = request.app.state.ch_client
+    result = article_service.get_round_for_article(client, article_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="No round found for article")
+    return result
+
+
 @router.get("/{article_id}/backsources")
 async def get_article_backsources(article_id: UUID, request: Request):
     """Return the cited back-sources for an article, enriched with source metadata.

@@ -36,11 +36,16 @@ import {
 } from "lucide-react";
 import {
   useArticles,
-  useRounds,
+  useActiveRounds,
   useCurrentUser,
   useCommentsForArticle,
+  useSources,
+  useArticleBackSources,
+  usePlaceVote,
+  useUserVote,
 } from "@/lib/queries";
 import { TOPIC_LABELS } from "@/lib/schemas";
+import { useUser } from "@/lib/user-context";
 
 type SourceInfo = {
   sourceId: string;
@@ -206,13 +211,18 @@ function timeAgo(d: string) {
    MAIN PAGE
    ═══════════════════════════════════════════════════════════════ */
 export default function VotePage() {
+  const { user } = useUser();
   const { data: ARTICLES = [] } = useArticles();
-  const { data: ROUNDS = [] } = useRounds();
+  const { data: activeRounds = [] } = useActiveRounds();
   const { data: CURRENT_USER } = useCurrentUser();
+  const { data: allSources = [] } = useSources();
+  const placeVoteMutation = usePlaceVote();
 
   const article = ARTICLES[0];
-  const round = ROUNDS[0];
+  const round = activeRounds[0];
   const { data: comments = [] } = useCommentsForArticle(article?.article_id);
+  const { data: backSourcesData = [] } = useArticleBackSources(article?.article_id);
+  const { data: existingVote } = useUserVote(round?.round_id);
   const paragraphs = article?.article_text.split("\n\n") ?? [];
 
   const [phase, setPhase] = useState<Phase>("article");
@@ -443,7 +453,7 @@ export default function VotePage() {
     goToStep(3);
   }, [goToStep]);
 
-  if (!article || !round || !CURRENT_USER) return null;
+  if (!article || !round) return null;
 
   const credPct = round.total_credits_staked > 0
     ? Math.round((round.credible_credits / round.total_credits_staked) * 100) : 50;
@@ -464,7 +474,7 @@ export default function VotePage() {
         <span className="text-2xl font-bold text-[#292524] tracking-tight">TruthStake</span>
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
           <Coins className="w-4 h-4 text-[#C2724A]" />
-          <span className="font-credit text-sm font-bold text-[#292524]">{CURRENT_USER.credits.toLocaleString()}</span>
+          <span className="font-credit text-sm font-bold text-[#292524]">{user.credits.toLocaleString()}</span>
         </div>
       </header>
 
@@ -1016,7 +1026,7 @@ export default function VotePage() {
                     </div>
                     <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F1F1]">
                       <Wallet className="w-3 h-3 text-[#A8A29E]" />
-                      <span className="font-credit text-[11px] font-semibold text-[#78716C]">{CURRENT_USER.credits.toLocaleString()}</span>
+                      <span className="font-credit text-[11px] font-semibold text-[#78716C]">{user.credits.toLocaleString()}</span>
                     </div>
                   </div>
 
@@ -1099,7 +1109,24 @@ export default function VotePage() {
 
                 {/* Confirm button — rendition styling */}
                 <button
-                  onClick={() => setBetLocked(true)}
+                  onClick={() => {
+                    if (selectedVote && round) {
+                      placeVoteMutation.mutate(
+                        {
+                          roundId: round.round_id,
+                          userId: user.userId,
+                          choice: selectedVote,
+                          creditsStaked: stakeAmount,
+                        },
+                        {
+                          onSuccess: () => setBetLocked(true),
+                          onError: () => setBetLocked(true), // show locked UI even on error for demo
+                        }
+                      );
+                    } else {
+                      setBetLocked(true);
+                    }
+                  }}
                   className={`w-full flex items-center justify-center gap-2 font-bold text-white active:scale-[0.98] transition-all duration-500 ${
                     stakeTier === "high"
                       ? "h-[58px] rounded-2xl text-[17px] shadow-[0_6px_20px_rgba(194,114,74,0.25),0_2px_6px_rgba(184,147,90,0.2)]"

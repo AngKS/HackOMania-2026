@@ -3,8 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Coins, ShieldCheck, ShieldX, Check, Globe } from "lucide-react";
-import { useSettledRounds, useArticles, useSources } from "@/lib/queries";
-import { getUserVote } from "@/lib/data/fake";
+import { useSettledRounds, useArticles, useSources, useUserVote } from "@/lib/queries";
 import type { Round, Article, Source } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
@@ -74,13 +73,12 @@ function CommunityBar({
   );
 }
 
-function YourResultCard({ round, articleMap, sourceMap }: { round: Round; articleMap: Map<string, Article>; sourceMap: Map<string, Source> }) {
+function SettledRoundCard({ round, articleMap, sourceMap }: { round: Round; articleMap: Map<string, Article>; sourceMap: Map<string, Source> }) {
   const article = articleMap.get(round.article_id);
-  const vote = getUserVote(round.round_id);
+  const { data: vote } = useUserVote(round.round_id);
   const source = article ? sourceMap.get(article.source_id) ?? null : null;
   if (!article) return null;
 
-  const isWin = vote?.is_correct === true;
   const totalPool = round.total_credits_staked;
   const crediblePct =
     totalPool > 0
@@ -88,6 +86,7 @@ function YourResultCard({ round, articleMap, sourceMap }: { round: Round; articl
       : 50;
   const isCredibleResult =
     round.result === "credible" || round.result === "mostly_credible";
+  const isWin = vote?.is_correct === true;
 
   return (
     <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3.5">
@@ -110,12 +109,19 @@ function YourResultCard({ round, articleMap, sourceMap }: { round: Round; articl
       </h3>
 
       {/* Source row */}
-      {source && (
-        <div className="flex items-center gap-2 text-[#78716C]">
-          <Globe className="w-4 h-4 text-[#A8A29E]" />
-          <span className="font-credit text-xs">Source: {source.name}</span>
-        </div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap">
+        {source && (
+          <>
+            <Globe className="w-3.5 h-3.5 text-[#A8A29E]" />
+            <span className="font-credit text-xs text-[#78716C]">
+              Source: {source.name}
+            </span>
+          </>
+        )}
+        <span className="px-2 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[9px] font-bold tracking-wider text-[#C2724A]">
+          {article.topic.toUpperCase()}
+        </span>
+      </div>
 
       <div className="h-px bg-[#E7E5E4]" />
 
@@ -138,7 +144,7 @@ function YourResultCard({ round, articleMap, sourceMap }: { round: Round; articl
         )}
       </div>
 
-      {/* Payout section */}
+      {/* Payout section (shown if user voted) */}
       {vote && (
         <div className="flex gap-2">
           <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
@@ -182,96 +188,29 @@ function YourResultCard({ round, articleMap, sourceMap }: { round: Round; articl
         </div>
       )}
 
+      {/* Pool stats (shown if user didn't vote) */}
+      {!vote && (
+        <div className="flex gap-2">
+          <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
+            <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
+              TOTAL POOL
+            </p>
+            <p className="font-credit text-base font-bold text-[#292524] mt-1">
+              {totalPool.toLocaleString()}
+            </p>
+          </div>
+          <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
+            <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
+              VOTE SPLIT
+            </p>
+            <p className="font-credit text-base font-bold text-[#292524] mt-1">
+              {crediblePct}% / {100 - crediblePct}%
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Community vote bar */}
-      <CommunityBar crediblePct={crediblePct} result={round.result} />
-    </div>
-  );
-}
-
-function OtherRoundCard({ round, articleMap, sourceMap }: { round: Round; articleMap: Map<string, Article>; sourceMap: Map<string, Source> }) {
-  const article = articleMap.get(round.article_id);
-  const source = article ? sourceMap.get(article.source_id) ?? null : null;
-  if (!article) return null;
-
-  const totalPool = round.total_credits_staked;
-  const crediblePct =
-    totalPool > 0
-      ? Math.round((round.credible_credits / totalPool) * 100)
-      : 50;
-  const isCredibleResult =
-    round.result === "credible" || round.result === "mostly_credible";
-
-  return (
-    <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0D9488]/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488]" />
-          <span className="font-credit text-[10px] font-semibold text-[#0D9488]">
-            Settled
-          </span>
-        </div>
-        <span className="font-credit text-xs text-[#A8A29E]">
-          {timeAgo(round.closes_at)}
-        </span>
-      </div>
-
-      <h3 className="text-base font-bold text-[#292524] leading-snug tracking-tight">
-        {article.headline}
-      </h3>
-
-      <div className="flex items-center gap-2 flex-wrap">
-        {source && (
-          <>
-            <Globe className="w-3.5 h-3.5 text-[#A8A29E]" />
-            <span className="font-credit text-xs text-[#78716C]">
-              Source: {source.name}
-            </span>
-          </>
-        )}
-        <span className="px-2 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[9px] font-bold tracking-wider text-[#C2724A]">
-          {article.topic.toUpperCase()}
-        </span>
-      </div>
-
-      <div className="h-px bg-[#E7E5E4]" />
-
-      <div className="flex items-center gap-2">
-        {isCredibleResult ? (
-          <>
-            <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
-            <span className="font-credit text-xs font-semibold text-[#0D9488]">
-              Verified Credible
-            </span>
-          </>
-        ) : (
-          <>
-            <ShieldX className="w-4 h-4 text-[#C2724A]" />
-            <span className="font-credit text-xs font-semibold text-[#C2724A]">
-              Not Credible
-            </span>
-          </>
-        )}
-      </div>
-
-      <div className="flex gap-2">
-        <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
-          <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
-            TOTAL POOL
-          </p>
-          <p className="font-credit text-base font-bold text-[#292524] mt-1">
-            {totalPool.toLocaleString()}
-          </p>
-        </div>
-        <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
-          <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
-            VOTE SPLIT
-          </p>
-          <p className="font-credit text-base font-bold text-[#292524] mt-1">
-            {crediblePct}% / {100 - crediblePct}%
-          </p>
-        </div>
-      </div>
-
       <CommunityBar crediblePct={crediblePct} result={round.result} />
     </div>
   );
@@ -290,22 +229,7 @@ export default function ResultsPage() {
   const { data: sources = [] } = useSources();
 
   const articleMap = useMemo(() => new Map(articles.map(a => [a.article_id, a])), [articles]);
-  const sourceMap = useMemo(() => new Map(sources.map(s => [s.source_id, s])), [sources]);
-
-  const userRounds = settledRounds.filter(
-    (r) => getUserVote(r.round_id) !== undefined
-  );
-  const otherRounds = settledRounds.filter(
-    (r) => getUserVote(r.round_id) === undefined
-  );
-
-  // On fresh page load / refresh, redirect to reveal animation if not yet seen
-  useEffect(() => {
-    const seen = sessionStorage.getItem(REVEAL_SEEN_KEY);
-    if (!seen && userRounds.length > 0) {
-      router.replace("/results/reveal");
-    }
-  }, [router, userRounds.length]);
+  const sourceMap = useMemo(() => new Map(sources.map((s: any) => [s.source_id, s])), [sources]);
 
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
@@ -358,36 +282,14 @@ export default function ResultsPage() {
               Recent Results
             </h1>
 
-            {/* Your Results */}
-            {userRounds.length > 0 && (
+            {/* All settled rounds */}
+            {settledRounds.length > 0 ? (
               <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-[#292524]">
-                    Your Results
-                  </h2>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#C2724A]/10 font-credit text-xs font-semibold text-[#C2724A]">
-                    {userRounds.length}
-                  </span>
-                </div>
-                {userRounds.map((round) => (
-                  <YourResultCard key={round.round_id} round={round} articleMap={articleMap} sourceMap={sourceMap} />
+                {settledRounds.map((round) => (
+                  <SettledRoundCard key={round.round_id} round={round} articleMap={articleMap} sourceMap={sourceMap} />
                 ))}
               </div>
-            )}
-
-            {/* Other Rounds */}
-            {otherRounds.length > 0 && (
-              <div className="space-y-3">
-                <h2 className="text-base font-bold text-[#292524]">
-                  Other Rounds
-                </h2>
-                {otherRounds.map((round) => (
-                  <OtherRoundCard key={round.round_id} round={round} articleMap={articleMap} sourceMap={sourceMap} />
-                ))}
-              </div>
-            )}
-
-            {settledRounds.length === 0 && (
+            ) : (
               <div className="py-20 text-center">
                 <p className="text-sm text-[#A8A29E]">
                   No settled rounds yet. Check back later!

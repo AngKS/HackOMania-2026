@@ -121,6 +121,28 @@ def _get_credibility(client: Client, article_id: UUID) -> dict:
     }
 
 
+def get_round_for_article(client: Client, article_id: UUID) -> dict | None:
+    """Return the latest round for an article, with odds."""
+    result = client.query(
+        "SELECT * FROM rounds FINAL "
+        "WHERE article_id = {id:UUID} "
+        "ORDER BY created_at DESC LIMIT 1",
+        parameters={"id": str(article_id)},
+    )
+    if not result.result_rows:
+        return None
+    columns = result.column_names
+    from ..schemas import Round as RoundModel
+
+    rnd = RoundModel(**dict(zip(columns, result.result_rows[0])))
+
+    from ..services.vote_service import get_round_odds
+
+    odds = get_round_odds(client, rnd.round_id)
+
+    return {"round": rnd.model_dump(mode="json"), "odds": odds}
+
+
 def get_article_details(client: Client, article_id: UUID) -> dict | None:
     """Combine article, source, chain, and credibility into one response."""
     article = get_article_by_id(client, article_id)

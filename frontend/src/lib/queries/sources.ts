@@ -6,7 +6,7 @@ export function useSources() {
   return useQuery({
     queryKey: queryKeys.sources.all,
     queryFn: api.getSources,
-    staleTime: Infinity,
+    staleTime: 60_000,
   });
 }
 
@@ -14,7 +14,7 @@ export function useSource(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.sources.byId(id!),
     queryFn: () => api.getSource(id!),
-    staleTime: Infinity,
+    staleTime: 60_000,
     enabled: !!id,
   });
 }

@@ -3,6 +3,7 @@ export const queryKeys = {
     all: ["articles"] as const,
     byId: (id: string) => ["articles", id] as const,
     byTopic: (topic: string) => ["articles", "topic", topic] as const,
+    backSources: (id: string) => ["articles", id, "backSources"] as const,
   },
   rounds: {
     all: ["rounds"] as const,
@@ -27,6 +28,7 @@ export const queryKeys = {
   user: {
     current: ["user", "current"] as const,
     transactions: ["user", "transactions"] as const,
+    stats: ["user", "stats"] as const,
   },
   reference: {
     publishers: ["reference", "publishers"] as const,

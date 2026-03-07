@@ -60,6 +60,53 @@ def get_comments(client: Client, article_id: UUID) -> list[dict]:
     return comments
 
 
+def upvote_comment(
+    client: Client, article_id: UUID, comment_id: UUID, user_id: UUID
+) -> dict:
+    """Record an upvote on a comment. Increments the comment's upvote count."""
+    now = datetime.now(timezone.utc)
+
+    # Insert upvote record
+    client.insert(
+        "comment_upvotes",
+        [[comment_id, user_id, now]],
+        column_names=["comment_id", "user_id", "created_at"],
+    )
+
+    # Fetch current comment to get upvote count and other fields
+    result = client.query(
+        "SELECT * FROM comments FINAL WHERE comment_id = {cid:UUID}",
+        parameters={"cid": str(comment_id)},
+    )
+    if not result.result_rows:
+        return {"comment_id": str(comment_id), "upvotes": 1}
+
+    columns = result.column_names
+    comment = dict(zip(columns, result.result_rows[0]))
+    new_upvotes = int(comment["upvotes"]) + 1
+
+    # Update comment with incremented upvotes (ReplacingMergeTree pattern)
+    client.insert(
+        "comments",
+        [[
+            comment["comment_id"],
+            comment["article_id"],
+            comment["user_id"],
+            comment["parent_comment_id"],
+            comment["content"],
+            new_upvotes,
+            comment["created_at"],
+            now,
+        ]],
+        column_names=[
+            "comment_id", "article_id", "user_id", "parent_comment_id",
+            "content", "upvotes", "created_at", "updated_at",
+        ],
+    )
+
+    return {"comment_id": str(comment_id), "upvotes": new_upvotes}
+
+
 def add_comment(
     client: Client,
     article_id: UUID,

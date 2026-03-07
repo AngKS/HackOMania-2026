@@ -1,14 +1,16 @@
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from . import clickhouse
 from .instrumented_client import InstrumentedClickHouseClient
 from .observability import get_tracer, init_telemetry, shutdown_telemetry
-from .routers import admin, analytics, articles, auth, comments, settlement, summary, users, votes
+from .routers import admin, analytics, articles, auth, comments, settlement, sources, summary, users, votes
 from .services import settlement_service
 
 logger = logging.getLogger("truthstake")
@@ -101,6 +103,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Truth Exchange API", lifespan=lifespan)
+
+_cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 app.include_router(admin.router)
 app.include_router(auth.router)
 app.include_router(articles.router)
@@ -108,6 +120,7 @@ app.include_router(analytics.router)
 app.include_router(comments.router)
 app.include_router(votes.router)
 app.include_router(settlement.router)
+app.include_router(sources.router)
 app.include_router(summary.router)
 app.include_router(users.router)
 

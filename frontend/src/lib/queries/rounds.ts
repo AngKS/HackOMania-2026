@@ -6,7 +6,7 @@ export function useRounds() {
   return useQuery({
     queryKey: queryKeys.rounds.all,
     queryFn: api.getRounds,
-    staleTime: Infinity,
+    staleTime: 30_000,
   });
 }
 
@@ -14,7 +14,7 @@ export function useRound(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.rounds.byId(id!),
     queryFn: () => api.getRound(id!),
-    staleTime: Infinity,
+    staleTime: 30_000,
     enabled: !!id,
   });
 }
@@ -23,7 +23,8 @@ export function useActiveRounds() {
   return useQuery({
     queryKey: queryKeys.rounds.active,
     queryFn: api.getActiveRounds,
-    staleTime: Infinity,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
   });
 }
 
@@ -31,7 +32,7 @@ export function useSettledRounds() {
   return useQuery({
     queryKey: queryKeys.rounds.settled,
     queryFn: api.getSettledRounds,
-    staleTime: Infinity,
+    staleTime: 60_000,
   });
 }
 
@@ -39,7 +40,7 @@ export function useRoundForArticle(articleId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.rounds.forArticle(articleId!),
     queryFn: () => api.getRoundForArticle(articleId!),
-    staleTime: Infinity,
+    staleTime: 30_000,
     enabled: !!articleId,
   });
 }

@@ -1,6 +1,6 @@
 export { queryKeys } from "./keys";
 export { api, http } from "./api";
-export { useArticles, useArticle, useArticlesByTopic } from "./articles";
+export { useArticles, useArticle, useArticlesByTopic, useArticleBackSources } from "./articles";
 export {
   useRounds,
   useRound,
@@ -11,7 +11,7 @@ export {
 export { useSources, useSource } from "./sources";
 export { useCommentsForArticle, useRecentComments } from "./comments";
 export { useUserVote } from "./votes";
-export { useCurrentUser, useTransactions } from "./user";
+export { useCurrentUser, useTransactions, useUserStats } from "./user";
 export {
   usePublishers,
   useLanguages,
