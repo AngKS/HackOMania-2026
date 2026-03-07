@@ -8,6 +8,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { useCurrentUser } from "@/lib/queries";
+import { useUser } from "@/lib/user-context";
 import {
   Coins,
   TrendingUp,
@@ -131,6 +132,7 @@ export default function PortfolioPage() {
   const { data: CURRENT_USER } = useCurrentUser();
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [chartPeriod, setChartPeriod] = useState<"1W" | "1M" | "All">("1M");
+  const { user } = useUser();
 
   if (!CURRENT_USER) return null;
 
@@ -144,7 +146,7 @@ export default function PortfolioPage() {
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
           <Coins className="w-4 h-4 text-[#C2724A]" />
           <span className="font-credit text-sm font-bold text-[#292524]">
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </span>
         </div>
       </header>
@@ -154,12 +156,12 @@ export default function PortfolioPage() {
         <div className="flex items-center gap-3.5">
           <div className="w-[52px] h-[52px] rounded-full bg-gradient-to-br from-[#C2724A] to-[#B8935A] flex items-center justify-center">
             <span className="text-xl font-bold text-white" style={{ fontFamily: "DM Sans, sans-serif" }}>
-              {CURRENT_USER.username.slice(0, 2).toUpperCase()}
+              {user.username.slice(0, 2).toUpperCase()}
             </span>
           </div>
           <div>
             <h2 className="text-lg font-bold text-[#292524]" style={{ fontFamily: "DM Sans, sans-serif" }}>
-              {CURRENT_USER.username}
+              {user.username}
             </h2>
             <p className="font-credit text-[11px] text-[#A8A29E]">
               Joined Jan 2026
@@ -173,7 +175,7 @@ export default function PortfolioPage() {
             CREDIT BALANCE
           </p>
           <p className="font-credit text-5xl font-bold text-white mt-1 tracking-tighter" style={{ lineHeight: 0.85 }}>
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </p>
           <div className="flex gap-4 mt-4">
             <div className="flex-1">
