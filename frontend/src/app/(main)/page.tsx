@@ -115,22 +115,14 @@ export default function HomePage() {
 
       {/* ── Swipeable Hero Banner ── */}
       <section className="relative px-4 sm:px-6">
-        {/* Coral glow — outer wide halo */}
+        <div className="relative overflow-hidden rounded-2xl">
+        {/* Subtle warm glow */}
         <div
-          className="pointer-events-none absolute -inset-x-8 -top-14 -bottom-14 rounded-3xl"
+          className="pointer-events-none absolute inset-0 rounded-2xl"
           style={{
             background:
-              "radial-gradient(ellipse 95% 85% at 50% 50%, rgba(220,110,60,0.95) 0%, rgba(210,100,55,0.70) 25%, rgba(194,114,74,0.35) 55%, transparent 75%)",
-            filter: "blur(52px)",
-          }}
-        />
-        {/* Coral glow — tight inner shimmer ring */}
-        <div
-          className="pointer-events-none absolute -inset-x-3 -top-4 -bottom-4 rounded-2xl"
-          style={{
-            background:
-              "radial-gradient(ellipse 85% 75% at 50% 50%, rgba(255,140,80,0.50) 0%, rgba(220,110,60,0.20) 50%, transparent 70%)",
-            filter: "blur(20px)",
+              "radial-gradient(ellipse 90% 80% at 50% 50%, rgba(194,114,74,0.12) 0%, transparent 70%)",
+            filter: "blur(24px)",
           }}
         />
 
@@ -139,18 +131,18 @@ export default function HomePage() {
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          className="relative overflow-hidden rounded-2xl border border-[#C2724A]/60 bg-[#FDF6F0] shadow-[0_0_100px_rgba(220,110,60,0.80),0_0_48px_rgba(194,114,74,0.70),0_0_16px_rgba(255,140,80,0.60),0_4px_24px_rgba(194,114,74,0.40)]"
+          className="relative overflow-hidden rounded-2xl border border-[#E7E5E4] bg-[#FFFCFA] shadow-[0_4px_24px_rgba(194,114,74,0.10),0_1px_4px_rgba(41,37,36,0.04)]"
           style={{
             transform: swiping ? `translateX(${swipeOffset}px)` : undefined,
             transition: swiping ? "none" : "transform 0.3s ease-out",
           }}
         >
-          {/* Inner warm tint overlay */}
+          {/* Inner warm glow */}
           <div
             className="pointer-events-none absolute inset-0 rounded-2xl"
             style={{
               background:
-                "radial-gradient(ellipse 90% 60% at 85% 10%, rgba(194,114,74,0.22) 0%, transparent 60%)",
+                "radial-gradient(ellipse 80% 50% at 80% 0%, rgba(194,114,74,0.10) 0%, transparent 60%), radial-gradient(ellipse 60% 40% at 20% 100%, rgba(184,147,90,0.08) 0%, transparent 50%)",
             }}
           />
 
@@ -243,6 +235,7 @@ export default function HomePage() {
               </Link>
             </div>
           )}
+        </div>
         </div>
 
         {/* Dot indicators (no prev/next arrows — cleaner) */}

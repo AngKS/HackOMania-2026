@@ -7,8 +7,9 @@ import {
   XAxis,
   ResponsiveContainer,
 } from "recharts";
-import { useCurrentUser } from "@/lib/queries";
+import { CURRENT_USER } from "@/lib/data/fake";
 import { useUser } from "@/lib/user-context";
+import { useRouter } from "next/navigation";
 import {
   Coins,
   TrendingUp,
@@ -20,6 +21,8 @@ import {
   BarChart3,
   Percent,
   Calculator,
+  LogOut,
+  LogIn,
 } from "lucide-react";
 
 // ── Portfolio demo stats ──
@@ -129,12 +132,10 @@ const STAT_CARDS = [
 ];
 
 export default function PortfolioPage() {
-  const { data: CURRENT_USER } = useCurrentUser();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [chartPeriod, setChartPeriod] = useState<"1W" | "1M" | "All">("1M");
-  const { user } = useUser();
-
-  if (!CURRENT_USER) return null;
+  const { user, logout } = useUser();
 
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
@@ -168,6 +169,25 @@ export default function PortfolioPage() {
             </p>
           </div>
         </div>
+
+        {/* Log in / Log out */}
+        {user.isLoggedIn ? (
+          <button
+            onClick={() => { logout(); router.push("/login"); }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E7E5E4] bg-white px-4 py-3 text-sm font-semibold text-[#C2724A] hover:bg-[#C2724A]/5 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            Log Out
+          </button>
+        ) : (
+          <button
+            onClick={() => router.push("/login")}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C2724A] px-4 py-3 text-sm font-bold text-white hover:bg-[#A85D3A] transition-colors"
+          >
+            <LogIn className="w-4 h-4" />
+            Log In
+          </button>
+        )}
 
         {/* Balance Card */}
         <div className="rounded-[20px] bg-gradient-to-br from-[#C2724A] to-[#B8935A] p-6 shadow-[0_8px_24px_rgba(194,114,74,0.125)]">
