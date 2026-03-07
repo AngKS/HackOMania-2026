@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   BarChart,
   Bar,
@@ -10,243 +11,217 @@ import {
   AreaChart,
   Area,
 } from "recharts";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  mockSourceHistories,
-  mockCredibilityHistories,
-  sourceMetaMap,
-  mockComments,
-  timeAgo,
-} from "@/lib/mock-data";
-import { ArrowUp, MessageSquare, Reply, TrendingUp, Globe, Shield, BarChart3 } from "lucide-react";
+import { getCommentsForArticle } from "@/lib/data/fake";
+import { ArrowUp, Globe, Shield, BarChart3, TrendingUp } from "lucide-react";
 
-interface Props {
-  sourceId: string;
+const VOTING_HISTORY = [
+  { month: "Oct", correct: 12, incorrect: 3 },
+  { month: "Nov", correct: 15, incorrect: 5 },
+  { month: "Dec", correct: 18, incorrect: 4 },
+  { month: "Jan", correct: 14, incorrect: 6 },
+  { month: "Feb", correct: 20, incorrect: 3 },
+];
+
+const CRED_HISTORY = [
+  { month: "Oct", score: 72 },
+  { month: "Nov", score: 68 },
+  { month: "Dec", score: 75 },
+  { month: "Jan", score: 71 },
+  { month: "Feb", score: 78 },
+  { month: "Mar", score: 82 },
+];
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }
 
-export function SourcePanel({ sourceId }: Props) {
-  const history = mockSourceHistories[sourceId] ?? [];
-  const credHistory = mockCredibilityHistories[sourceId] ?? [];
-  const meta = sourceMetaMap[sourceId];
+interface Props {
+  articleId: string;
+}
 
-  if (!meta) return null;
+export function SourcePanel({ articleId }: Props) {
+  const [tab, setTab] = useState<"graph" | "credibility">("graph");
+  const comments = getCommentsForArticle(articleId);
 
   return (
-    <div className="w-full max-w-lg mx-auto px-4 pb-8">
-      {/* Source name badge */}
-      <div className="flex items-center gap-2 mb-5">
-        <div className="w-2 h-2 rounded-full bg-[#818cf8]" />
-        <span className="text-sm font-semibold text-[#e8e8f0]">{meta.name}</span>
-        <span className="text-xs text-[#55556a]">{meta.domain}</span>
-      </div>
-
-      {/* Pill tabs */}
-      <Tabs defaultValue="graph" className="w-full">
-        <TabsList className="w-fit mx-auto bg-[#111118] border border-[#1e1e2e] rounded-full p-1 mb-5">
-          <TabsTrigger
-            value="graph"
-            className="rounded-full px-5 py-1.5 text-xs font-medium data-[state=active]:bg-[#222233] data-[state=active]:text-[#e8e8f0] text-[#8888a0] transition-all"
+    <div className="w-full rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)]">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-base font-bold text-[#292524]">Main Source</h3>
+        <div className="flex rounded-full bg-[#F1F1F1] p-0.5">
+          <button
+            onClick={() => setTab("graph")}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+              tab === "graph"
+                ? "bg-white text-[#292524] shadow-sm"
+                : "text-[#A8A29E]"
+            }`}
           >
             Graph
-          </TabsTrigger>
-          <TabsTrigger
-            value="credibility"
-            className="rounded-full px-5 py-1.5 text-xs font-medium data-[state=active]:bg-[#222233] data-[state=active]:text-[#e8e8f0] text-[#8888a0] transition-all"
+          </button>
+          <button
+            onClick={() => setTab("credibility")}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+              tab === "credibility"
+                ? "bg-white text-[#292524] shadow-sm"
+                : "text-[#A8A29E]"
+            }`}
           >
             Credibility
-          </TabsTrigger>
-        </TabsList>
+          </button>
+        </div>
+      </div>
 
-        {/* ── Graph Tab ─────────────────────────────────────────── */}
-        <TabsContent value="graph" className="space-y-6">
-          {/* Past results chart */}
-          <div className="bg-[#111118] border border-[#1e1e2e] rounded-2xl p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <BarChart3 className="w-4 h-4 text-[#8888a0]" />
-              <h3 className="text-sm font-semibold text-[#e8e8f0]">
-                Community Voting History
-              </h3>
+      <div className="h-px bg-[#E7E5E4] mb-4" />
+
+      {tab === "graph" ? (
+        <div className="space-y-4">
+          {/* Bar chart */}
+          <div>
+            <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E] mb-3">
+              PAST VOTING RESULTS
+            </p>
+            <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3">
+              <div className="flex items-center gap-4 mb-2 text-[10px] text-[#A8A29E]">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-sm bg-[#0D9488]" /> Correct
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-sm bg-[#C2724A]" /> Incorrect
+                </span>
+              </div>
+              <ResponsiveContainer width="100%" height={140}>
+                <BarChart data={VOTING_HISTORY} barGap={2}>
+                  <XAxis
+                    dataKey="month"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#A8A29E", fontSize: 10 }}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "#A8A29E", fontSize: 10 }}
+                    width={24}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#FFFFFF",
+                      border: "1px solid #E7E5E4",
+                      borderRadius: "8px",
+                      fontSize: "11px",
+                      color: "#292524",
+                    }}
+                    cursor={{ fill: "rgba(0,0,0,0.03)" }}
+                  />
+                  <Bar dataKey="correct" fill="#0D9488" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="incorrect" fill="#C2724A" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <div className="flex items-center gap-4 mb-3 text-xs text-[#8888a0]">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#00d4aa]" /> Correct
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#ff4757]" /> Incorrect
-              </span>
-            </div>
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={history} barGap={2}>
-                <XAxis
-                  dataKey="month"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#55556a", fontSize: 11 }}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#55556a", fontSize: 11 }}
-                  width={28}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "#1a1a24",
-                    border: "1px solid #2a2a3c",
-                    borderRadius: "10px",
-                    fontSize: "12px",
-                    color: "#e8e8f0",
-                  }}
-                  cursor={{ fill: "rgba(255,255,255,0.03)" }}
-                />
-                <Bar dataKey="correct" fill="#00d4aa" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="incorrect" fill="#ff4757" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
           </div>
 
-          {/* Comments section */}
-          <div className="bg-[#111118] border border-[#1e1e2e] rounded-2xl p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <MessageSquare className="w-4 h-4 text-[#8888a0]" />
-              <h3 className="text-sm font-semibold text-[#e8e8f0]">
+          <div className="h-px bg-[#E7E5E4]" />
+
+          {/* Comments */}
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-sm font-semibold text-[#292524]">
                 Discussion
-              </h3>
-              <span className="text-xs text-[#55556a]">
-                {mockComments.length} comments
+              </span>
+              <span className="text-xs text-[#A8A29E]">
+                {comments.length} comments
               </span>
             </div>
-
             <div className="space-y-4">
-              {mockComments.map((comment) => (
-                <div key={comment.id}>
+              {comments.slice(0, 3).map((comment) => (
+                <div key={comment.comment_id}>
                   <div className="flex items-center gap-2 mb-1.5">
-                    <div className="w-6 h-6 rounded-full bg-[#222233] flex items-center justify-center text-[10px] font-bold text-[#8888a0]">
+                    <div className="w-6 h-6 rounded-full bg-[#F1F1F1] flex items-center justify-center text-[10px] font-bold text-[#78716C]">
                       {comment.username[0].toUpperCase()}
                     </div>
-                    <span className="text-xs font-semibold text-[#e8e8f0]">
+                    <span className="text-xs font-semibold text-[#292524]">
                       {comment.username}
                     </span>
-                    <span className="text-[10px] text-[#44445a]">
-                      {timeAgo(comment.createdAt)}
+                    <span className="text-[10px] text-[#A8A29E]">
+                      {timeAgo(comment.created_at)}
                     </span>
                   </div>
-                  <p className="text-xs text-[#8888a0] leading-relaxed ml-8">
+                  <p className="text-xs text-[#78716C] leading-relaxed ml-8">
                     {comment.content}
                   </p>
                   <div className="flex items-center gap-3 mt-1.5 ml-8">
-                    <button className="flex items-center gap-1 text-[10px] text-[#55556a] hover:text-[#00d4aa] transition-colors">
+                    <button className="flex items-center gap-1 text-[10px] text-[#A8A29E] hover:text-[#0D9488] transition-colors">
                       <ArrowUp className="w-3 h-3" />
                       {comment.upvotes}
                     </button>
-                    <button className="flex items-center gap-1 text-[10px] text-[#55556a] hover:text-[#818cf8] transition-colors">
-                      <Reply className="w-3 h-3" />
-                      Reply
-                    </button>
                   </div>
-
-                  {/* Replies */}
-                  {comment.replies.map((reply) => (
-                    <div
-                      key={reply.id}
-                      className="ml-8 mt-3 pl-3 border-l-2 border-[#1e1e2e]"
-                    >
-                      <div className="flex items-center gap-2 mb-1">
-                        <div className="w-5 h-5 rounded-full bg-[#222233] flex items-center justify-center text-[9px] font-bold text-[#8888a0]">
-                          {reply.username[0].toUpperCase()}
-                        </div>
-                        <span className="text-xs font-semibold text-[#e8e8f0]">
-                          {reply.username}
-                        </span>
-                        <span className="text-[10px] text-[#44445a]">
-                          {timeAgo(reply.createdAt)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#8888a0] leading-relaxed ml-7">
-                        {reply.content}
-                      </p>
-                      <div className="flex items-center gap-3 mt-1 ml-7">
-                        <button className="flex items-center gap-1 text-[10px] text-[#55556a] hover:text-[#00d4aa] transition-colors">
-                          <ArrowUp className="w-3 h-3" />
-                          {reply.upvotes}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
                 </div>
               ))}
             </div>
           </div>
-        </TabsContent>
-
-        {/* ── Credibility Tab ───────────────────────────────────── */}
-        <TabsContent value="credibility" className="space-y-4">
-          {/* Credibility score headline */}
-          <div className="bg-[#111118] border border-[#1e1e2e] rounded-2xl p-5 text-center">
-            <p className="text-xs text-[#8888a0] uppercase tracking-wider mb-1">
-              Credibility Score
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {/* Credibility score */}
+          <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-5 text-center">
+            <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E] mb-1">
+              CREDIBILITY SCORE
             </p>
-            <p
-              className="text-5xl font-bold"
-              style={{
-                color:
-                  meta.credibilityPct >= 70
-                    ? "#00d4aa"
-                    : meta.credibilityPct >= 40
-                    ? "#f59e0b"
-                    : "#ff4757",
-              }}
-            >
-              {meta.credibilityPct}%
-            </p>
-            <p className="text-xs text-[#55556a] mt-1">
-              Based on {meta.totalRounds} community rounds
+            <p className="text-5xl font-bold text-[#0D9488]">78%</p>
+            <p className="text-xs text-[#A8A29E] mt-1">
+              Based on 45 community rounds
             </p>
           </div>
 
-          {/* Credibility over time */}
-          <div className="bg-[#111118] border border-[#1e1e2e] rounded-2xl p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <TrendingUp className="w-4 h-4 text-[#8888a0]" />
-              <h3 className="text-sm font-semibold text-[#e8e8f0]">
+          {/* Area chart */}
+          <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3">
+            <div className="flex items-center gap-2 mb-3">
+              <TrendingUp className="w-4 h-4 text-[#A8A29E]" />
+              <span className="text-sm font-semibold text-[#292524]">
                 Score Over Time
-              </h3>
+              </span>
             </div>
-            <ResponsiveContainer width="100%" height={160}>
-              <AreaChart data={credHistory}>
+            <ResponsiveContainer width="100%" height={140}>
+              <AreaChart data={CRED_HISTORY}>
                 <defs>
                   <linearGradient id="credGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#00d4aa" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#00d4aa" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#0D9488" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="#0D9488" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis
                   dataKey="month"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: "#55556a", fontSize: 11 }}
+                  tick={{ fill: "#A8A29E", fontSize: 10 }}
                 />
                 <YAxis
                   domain={[0, 100]}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: "#55556a", fontSize: 11 }}
-                  width={28}
+                  tick={{ fill: "#A8A29E", fontSize: 10 }}
+                  width={24}
                 />
                 <Tooltip
                   contentStyle={{
-                    background: "#1a1a24",
-                    border: "1px solid #2a2a3c",
-                    borderRadius: "10px",
-                    fontSize: "12px",
-                    color: "#e8e8f0",
+                    background: "#FFFFFF",
+                    border: "1px solid #E7E5E4",
+                    borderRadius: "8px",
+                    fontSize: "11px",
+                    color: "#292524",
                   }}
                   formatter={(value) => [`${value}%`, "Score"]}
                 />
                 <Area
                   type="monotone"
                   dataKey="score"
-                  stroke="#00d4aa"
+                  stroke="#0D9488"
                   strokeWidth={2}
                   fill="url(#credGrad)"
                 />
@@ -256,40 +231,37 @@ export function SourcePanel({ sourceId }: Props) {
 
           {/* Publisher details grid */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="bg-[#111118] border border-[#1e1e2e] rounded-xl p-4">
-              <Globe className="w-4 h-4 text-[#55556a] mb-2" />
-              <p className="text-xs text-[#8888a0]">Domain</p>
-              <p className="text-sm font-semibold text-[#e8e8f0] mt-0.5">
-                {meta.domain}
+            <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3">
+              <Globe className="w-4 h-4 text-[#A8A29E] mb-2" />
+              <p className="text-[10px] text-[#A8A29E]">Domain</p>
+              <p className="text-sm font-semibold text-[#292524] mt-0.5">
+                Hidden
               </p>
             </div>
-            <div className="bg-[#111118] border border-[#1e1e2e] rounded-xl p-4">
-              <Shield className="w-4 h-4 text-[#55556a] mb-2" />
-              <p className="text-xs text-[#8888a0]">Sector</p>
-              <p className="text-sm font-semibold text-[#e8e8f0] mt-0.5">
-                {meta.sector}
+            <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3">
+              <Shield className="w-4 h-4 text-[#A8A29E] mb-2" />
+              <p className="text-[10px] text-[#A8A29E]">Sector</p>
+              <p className="text-sm font-semibold text-[#292524] mt-0.5">
+                News & Media
               </p>
             </div>
-            <div className="bg-[#111118] border border-[#1e1e2e] rounded-xl p-4">
-              <BarChart3 className="w-4 h-4 text-[#55556a] mb-2" />
-              <p className="text-xs text-[#8888a0]">Total Rounds</p>
-              <p className="text-sm font-semibold text-[#e8e8f0] mt-0.5">
-                {meta.totalRounds}
+            <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3">
+              <BarChart3 className="w-4 h-4 text-[#A8A29E] mb-2" />
+              <p className="text-[10px] text-[#A8A29E]">Total Rounds</p>
+              <p className="text-sm font-semibold text-[#292524] mt-0.5">
+                45
               </p>
             </div>
-            <div className="bg-[#111118] border border-[#1e1e2e] rounded-xl p-4">
-              <TrendingUp className="w-4 h-4 text-[#55556a] mb-2" />
-              <p className="text-xs text-[#8888a0]">Verdict</p>
-              <p
-                className="text-sm font-semibold mt-0.5"
-                style={{ color: meta.isCredible ? "#00d4aa" : "#ff4757" }}
-              >
-                {meta.isCredible ? "Generally Credible" : "Low Credibility"}
+            <div className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] p-3">
+              <TrendingUp className="w-4 h-4 text-[#A8A29E] mb-2" />
+              <p className="text-[10px] text-[#A8A29E]">Verdict</p>
+              <p className="text-sm font-semibold text-[#0D9488] mt-0.5">
+                Generally Credible
               </p>
             </div>
           </div>
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,51 +3,14 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 
-interface DiagramNode {
-  id: string;
-  label: string;
-  sub: string;
-  cx: number;
-  cy: number;
-  r: number;
-  color: string;
-}
+const MAIN = { cx: 177, cy: 60, r: 40 };
+const SRC2 = { cx: 75, cy: 165, r: 40 };
+const SRC3 = { cx: 279, cy: 165, r: 40 };
+const VOTE = { cx: 177, cy: 257, r: 32 };
 
-const SOURCES: DiagramNode[] = [
-  { id: "main", label: "Main Source", sub: "Hidden Publisher", cx: 200, cy: 105, r: 52, color: "#00d4aa" },
-  { id: "src2", label: "Source 2", sub: "TechInsider Pro", cx: 80, cy: 270, r: 44, color: "#818cf8" },
-  { id: "src3", label: "Source 3", sub: "FinanceToday", cx: 320, cy: 270, r: 44, color: "#a78bfa" },
-];
-
-const VOTE_NODE: DiagramNode = {
-  id: "vote",
-  label: "Vote",
-  sub: "Cast your stake",
-  cx: 200,
-  cy: 400,
-  r: 48,
-  color: "#f59e0b",
-};
-
-const CONNECTIONS: [string, string][] = [
-  ["main", "src2"],
-  ["main", "src3"],
-  ["src2", "src3"],
-];
-
-interface Props {
-  selectedSource: string | null;
-  onSelectSource: (id: string) => void;
-  onVoteClick: () => void;
-}
-
-export function SourceDiagram({ selectedSource, onSelectSource, onVoteClick }: Props) {
+export function SourceDiagram() {
   const containerRef = useRef<HTMLDivElement>(null);
   const hasAnimated = useRef(false);
-
-  const nodeMap = Object.fromEntries(
-    [...SOURCES, VOTE_NODE].map((n) => [n.id, n])
-  );
 
   useEffect(() => {
     if (!containerRef.current || hasAnimated.current) return;
@@ -61,253 +24,182 @@ export function SourceDiagram({ selectedSource, onSelectSource, onVoteClick }: P
         gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
       });
 
-      SOURCES.forEach((node) => {
-        gsap.set(`[data-id="${node.id}"]`, {
-          scale: 0,
-          opacity: 0,
-          svgOrigin: `${node.cx} ${node.cy}`,
-        });
-      });
+      gsap.set(".src-node", { scale: 0, opacity: 0, transformOrigin: "center" });
       gsap.set(".node-label", { opacity: 0 });
-      gsap.set('[data-id="vote"]', {
-        scale: 0,
-        opacity: 0,
-        svgOrigin: `${VOTE_NODE.cx} ${VOTE_NODE.cy}`,
-      });
+      gsap.set(".vote-node", { scale: 0, opacity: 0, transformOrigin: "center" });
 
       const tl = gsap.timeline({ defaults: { ease: "back.out(1.7)" } });
 
-      tl.to('[data-id="main"]', { scale: 1, opacity: 1, duration: 0.65 })
-        .to('[data-id="src2"]', { scale: 1, opacity: 1, duration: 0.5 }, "-=0.15")
-        .to('[data-id="src3"]', { scale: 1, opacity: 1, duration: 0.5 }, "-=0.15")
-        .to(paths, {
-          strokeDashoffset: 0,
-          duration: 0.7,
-          stagger: 0.12,
-          ease: "power2.inOut",
-        }, "-=0.35")
-        .to(".node-label", {
-          opacity: 1,
-          duration: 0.35,
-          stagger: 0.06,
-          ease: "power2.out",
-        }, "-=0.3")
-        .to('[data-id="vote"]', {
-          scale: 1,
-          opacity: 1,
-          duration: 0.8,
-          ease: "elastic.out(1, 0.5)",
-        }, "-=0.1");
+      tl.to(".src-main", { scale: 1, opacity: 1, duration: 0.65 })
+        .to(".src-2", { scale: 1, opacity: 1, duration: 0.5 }, "-=0.15")
+        .to(".src-3", { scale: 1, opacity: 1, duration: 0.5 }, "-=0.15")
+        .to(
+          paths,
+          {
+            strokeDashoffset: 0,
+            duration: 0.7,
+            stagger: 0.12,
+            ease: "power2.inOut",
+          },
+          "-=0.35"
+        )
+        .to(
+          ".node-label",
+          { opacity: 1, duration: 0.35, stagger: 0.06, ease: "power2.out" },
+          "-=0.3"
+        )
+        .to(
+          ".vote-node",
+          { scale: 1, opacity: 1, duration: 0.8, ease: "elastic.out(1, 0.5)" },
+          "-=0.1"
+        );
     }, containerRef);
 
     return () => ctx.revert();
   }, []);
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-[420px] mx-auto">
-      <svg
-        viewBox="0 0 400 460"
-        className="w-full h-auto"
-        style={{ filter: "drop-shadow(0 0 60px rgba(0,0,0,0.4))" }}
-      >
+    <div
+      ref={containerRef}
+      className="w-full rounded-2xl bg-white border border-[#E7E5E4] p-4 shadow-[0_4px_16px_rgba(41,37,36,0.03)]"
+    >
+      <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E] mb-2">
+        SOURCE NETWORK
+      </p>
+      <svg viewBox="0 0 354 300" className="w-full h-auto">
         <defs>
-          {[...SOURCES, VOTE_NODE].map((node) => (
-            <radialGradient
-              key={`g-${node.id}`}
-              id={`grad-${node.id}`}
-              cx="35%"
-              cy="35%"
-              r="65%"
-            >
-              <stop offset="0%" stopColor={node.color} stopOpacity="0.3" />
-              <stop offset="100%" stopColor={node.color} stopOpacity="0.06" />
-            </radialGradient>
-          ))}
-          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
+          <linearGradient id="voteGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#C2724A" />
+            <stop offset="100%" stopColor="#B8935A" />
+          </linearGradient>
         </defs>
 
-        {/* Subtle dot grid */}
-        <pattern id="dots" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
-          <circle cx="12" cy="12" r="0.6" fill="#ffffff" opacity="0.04" />
-        </pattern>
-        <rect width="400" height="460" fill="url(#dots)" />
+        {/* Connection lines */}
+        <path
+          className="conn-path"
+          d={`M ${MAIN.cx},${MAIN.cy} L ${SRC2.cx},${SRC2.cy}`}
+          stroke="#D6D3D1"
+          strokeWidth="2"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <path
+          className="conn-path"
+          d={`M ${MAIN.cx},${MAIN.cy} L ${SRC3.cx},${SRC3.cy}`}
+          stroke="#D6D3D1"
+          strokeWidth="2"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <path
+          className="conn-path"
+          d={`M ${SRC2.cx},${SRC2.cy} L ${SRC3.cx},${SRC3.cy}`}
+          stroke="#D6D3D1"
+          strokeWidth="2"
+          fill="none"
+          strokeLinecap="round"
+        />
 
-        {/* Connection lines (background) */}
-        {CONNECTIONS.map(([fromId, toId], i) => {
-          const from = nodeMap[fromId];
-          const to = nodeMap[toId];
-          return (
-            <path
-              key={`line-${i}`}
-              className="conn-path"
-              d={`M ${from.cx},${from.cy} L ${to.cx},${to.cy}`}
-              stroke="#1e1e2e"
-              strokeWidth="2"
-              fill="none"
-              strokeLinecap="round"
-            />
-          );
-        })}
-
-        {/* Connection lines (glow overlay) */}
-        {CONNECTIONS.map(([fromId, toId], i) => {
-          const from = nodeMap[fromId];
-          const to = nodeMap[toId];
-          return (
-            <path
-              key={`glow-line-${i}`}
-              className="conn-path"
-              d={`M ${from.cx},${from.cy} L ${to.cx},${to.cy}`}
-              stroke={from.color}
-              strokeWidth="1"
-              fill="none"
-              strokeLinecap="round"
-              opacity="0.25"
-            />
-          );
-        })}
-
-        {/* Source nodes */}
-        {SOURCES.map((node) => {
-          const isSelected = selectedSource === node.id;
-          const isDimmed = selectedSource !== null && !isSelected;
-          return (
-            <g
-              key={node.id}
-              data-id={node.id}
-              className="cursor-pointer"
-              onClick={() => onSelectSource(node.id)}
-            >
-              {/* Selection pulse ring */}
-              {isSelected && (
-                <circle
-                  cx={node.cx}
-                  cy={node.cy}
-                  r={node.r + 10}
-                  fill="none"
-                  stroke={node.color}
-                  strokeWidth="1.5"
-                  opacity="0.5"
-                  filter="url(#glow)"
-                >
-                  <animate
-                    attributeName="r"
-                    values={`${node.r + 8};${node.r + 16};${node.r + 8}`}
-                    dur="2.5s"
-                    repeatCount="indefinite"
-                  />
-                  <animate
-                    attributeName="opacity"
-                    values="0.5;0.15;0.5"
-                    dur="2.5s"
-                    repeatCount="indefinite"
-                  />
-                </circle>
-              )}
-
-              {/* Circle fill */}
-              <circle
-                cx={node.cx}
-                cy={node.cy}
-                r={node.r}
-                fill={`url(#grad-${node.id})`}
-                stroke={node.color}
-                strokeWidth={isSelected ? 2.5 : 1.2}
-                opacity={isDimmed ? 0.35 : 1}
-                className="transition-all duration-300"
-              />
-
-              {/* Labels */}
-              <text
-                className="node-label pointer-events-none select-none"
-                x={node.cx}
-                y={node.cy - 6}
-                textAnchor="middle"
-                fill={isDimmed ? "#55556a" : "#e8e8f0"}
-                fontSize="11"
-                fontWeight="600"
-              >
-                {node.label}
-              </text>
-              <text
-                className="node-label pointer-events-none select-none"
-                x={node.cx}
-                y={node.cy + 10}
-                textAnchor="middle"
-                fill={isDimmed ? "#44445a" : "#8888a0"}
-                fontSize="9"
-              >
-                {node.sub}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Vote node (no connecting lines) */}
-        <g data-id="vote" className="cursor-pointer" onClick={onVoteClick}>
-          {/* Expanding pulse ring */}
+        {/* Main source */}
+        <g className="src-node src-main">
           <circle
-            cx={VOTE_NODE.cx}
-            cy={VOTE_NODE.cy}
-            r={VOTE_NODE.r}
-            fill="none"
-            stroke={VOTE_NODE.color}
-            strokeWidth="1.5"
-            opacity="0"
-          >
-            <animate
-              attributeName="r"
-              from={`${VOTE_NODE.r}`}
-              to={`${VOTE_NODE.r + 28}`}
-              dur="2.2s"
-              repeatCount="indefinite"
-            />
-            <animate
-              attributeName="opacity"
-              from="0.5"
-              to="0"
-              dur="2.2s"
-              repeatCount="indefinite"
-            />
-          </circle>
+            cx={MAIN.cx}
+            cy={MAIN.cy}
+            r={MAIN.r}
+            fill="#F1F1F1"
+            stroke="#C2724A"
+            strokeWidth="3"
+            filter="url(#mainShadow)"
+          />
+        </g>
+        <text
+          className="node-label"
+          x={MAIN.cx}
+          y={MAIN.cy - 4}
+          textAnchor="middle"
+          fill="#292524"
+          fontSize="11"
+          fontWeight="600"
+        >
+          Main
+        </text>
+        <text
+          className="node-label"
+          x={MAIN.cx}
+          y={MAIN.cy + 10}
+          textAnchor="middle"
+          fill="#292524"
+          fontSize="11"
+          fontWeight="600"
+        >
+          Source
+        </text>
 
-          {/* Circle fill */}
+        {/* Source 2 */}
+        <g className="src-node src-2">
           <circle
-            cx={VOTE_NODE.cx}
-            cy={VOTE_NODE.cy}
-            r={VOTE_NODE.r}
-            fill={`url(#grad-${VOTE_NODE.id})`}
-            stroke={VOTE_NODE.color}
+            cx={SRC2.cx}
+            cy={SRC2.cy}
+            r={SRC2.r}
+            fill="#F1F1F1"
+            stroke="#D6D3D1"
             strokeWidth="2"
           />
+        </g>
+        <text
+          className="node-label"
+          x={SRC2.cx}
+          y={SRC2.cy + 4}
+          textAnchor="middle"
+          fill="#78716C"
+          fontSize="11"
+          fontWeight="600"
+        >
+          Source 2
+        </text>
 
-          {/* Labels */}
+        {/* Source 3 */}
+        <g className="src-node src-3">
+          <circle
+            cx={SRC3.cx}
+            cy={SRC3.cy}
+            r={SRC3.r}
+            fill="#F1F1F1"
+            stroke="#D6D3D1"
+            strokeWidth="2"
+          />
+        </g>
+        <text
+          className="node-label"
+          x={SRC3.cx}
+          y={SRC3.cy + 4}
+          textAnchor="middle"
+          fill="#78716C"
+          fontSize="11"
+          fontWeight="600"
+        >
+          Source 3
+        </text>
+
+        {/* Vote circle */}
+        <g className="vote-node">
+          <circle
+            cx={VOTE.cx}
+            cy={VOTE.cy}
+            r={VOTE.r}
+            fill="url(#voteGrad)"
+          />
           <text
-            className="node-label pointer-events-none select-none"
-            x={VOTE_NODE.cx}
-            y={VOTE_NODE.cy - 6}
+            x={VOTE.cx}
+            y={VOTE.cy + 4}
             textAnchor="middle"
-            fill="#e8e8f0"
-            fontSize="14"
+            fill="#FFFFFF"
+            fontSize="11"
             fontWeight="700"
+            fontFamily="JetBrains Mono, monospace"
+            letterSpacing="1"
           >
-            Vote
-          </text>
-          <text
-            className="node-label pointer-events-none select-none"
-            x={VOTE_NODE.cx}
-            y={VOTE_NODE.cy + 12}
-            textAnchor="middle"
-            fill="#8888a0"
-            fontSize="9"
-          >
-            Cast your stake
+            VOTE
           </text>
         </g>
       </svg>

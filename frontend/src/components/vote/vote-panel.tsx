@@ -1,234 +1,156 @@
 "use client";
 
 import { useState } from "react";
-import { mockCurrentRound, mockUserProfile } from "@/lib/mock-data";
-import { X } from "lucide-react";
+import type { Round } from "@/lib/schemas";
+import { CURRENT_USER } from "@/lib/data/fake";
+import { ShieldCheck, ShieldX, Check } from "lucide-react";
 
 interface Props {
-  isOpen: boolean;
-  onClose: () => void;
+  round: Round;
 }
 
-export function VotePanel({ isOpen, onClose }: Props) {
+export function VotePanel({ round }: Props) {
   const [selectedVote, setSelectedVote] = useState<
     "credible" | "not_credible" | null
   >(null);
-  const [stakeAmount, setStakeAmount] = useState(10);
+  const [stakeAmount, setStakeAmount] = useState(50);
   const [hasStaked, setHasStaked] = useState(false);
 
-  const totalPool = mockCurrentRound.totalCreditsStaked;
+  const totalPool = round.total_credits_staked;
   const crediblePct =
     totalPool > 0
-      ? (mockCurrentRound.credibleCredits / totalPool) * 100
+      ? Math.round((round.credible_credits / totalPool) * 100)
       : 50;
+  const notCrediblePct = 100 - crediblePct;
 
-  if (!isOpen) return null;
+  if (hasStaked) {
+    return (
+      <div className="w-full rounded-2xl bg-white border border-[#E7E5E4] p-6 shadow-[0_4px_16px_rgba(41,37,36,0.03)] text-center">
+        <div className="w-14 h-14 rounded-full bg-[#0D9488]/15 border-2 border-[#0D9488] flex items-center justify-center mx-auto mb-4">
+          <Check className="w-6 h-6 text-[#0D9488]" />
+        </div>
+        <h2 className="text-lg font-bold text-[#292524] mb-1">Stake Placed!</h2>
+        <p className="text-sm text-[#78716C] mb-1">
+          {stakeAmount} credits on{" "}
+          <span
+            className="font-semibold"
+            style={{
+              color: selectedVote === "credible" ? "#0D9488" : "#292524",
+            }}
+          >
+            {selectedVote === "credible" ? "Credible" : "Not Credible"}
+          </span>
+        </p>
+        <p className="text-xs text-[#A8A29E]">
+          Results will be revealed when the round closes
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
-        onClick={onClose}
-      />
+    <div className="w-full rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-4">
+      <h3 className="text-lg font-bold text-[#292524]">Place Your Vote</h3>
 
-      {/* Panel */}
-      <div className="relative w-full max-w-lg bg-[#0e0e14] rounded-t-3xl border-t border-[#1e1e2e] animate-slide-up">
-        {/* Handle + close */}
-        <div className="flex items-center justify-between px-6 pt-4 pb-2">
-          <div />
-          <div className="w-10 h-1 bg-[#2a2a3c] rounded-full" />
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#1a1a24] flex items-center justify-center text-[#55556a] hover:text-[#e8e8f0] transition-colors"
+      {/* Odds section */}
+      <div className="space-y-2">
+        <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E]">
+          CURRENT ODDS
+        </p>
+        <div className="flex rounded-lg overflow-hidden bg-[#F1F1F1] h-8">
+          <div
+            className="flex items-center justify-center bg-[#0D9488] transition-all duration-500"
+            style={{ width: `${crediblePct}%` }}
           >
-            <X className="w-4 h-4" />
+            <span className="font-credit text-[11px] font-bold text-white">
+              Credible {crediblePct}%
+            </span>
+          </div>
+          <div className="flex items-center justify-center flex-1">
+            <span className="font-credit text-[11px] font-semibold text-[#78716C]">
+              {notCrediblePct}%
+            </span>
+          </div>
+        </div>
+        <p className="font-credit text-[11px] text-[#A8A29E]">
+          Total pool: {totalPool.toLocaleString()} credits
+        </p>
+      </div>
+
+      {/* Stake section */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold text-[#292524]">
+            Stake Amount
+          </span>
+          <span className="font-credit text-[11px] font-medium text-[#A8A29E]">
+            Balance: {CURRENT_USER.credits.toLocaleString()}
+          </span>
+        </div>
+
+        {/* Input with +/- */}
+        <div className="flex items-center justify-between rounded-xl bg-[#FAFAF9] border border-[#D6D3D1] h-12 px-3.5">
+          <button
+            onClick={() => setStakeAmount(Math.max(1, stakeAmount - 10))}
+            className="w-7 h-7 rounded-lg bg-[#F1F1F1] flex items-center justify-center text-[#78716C] hover:text-[#292524] transition-colors"
+          >
+            <span className="text-lg leading-none">-</span>
+          </button>
+          <span className="font-credit text-xl font-bold text-[#292524]">
+            {stakeAmount}
+          </span>
+          <button
+            onClick={() =>
+              setStakeAmount(Math.min(CURRENT_USER.credits, stakeAmount + 10))
+            }
+            className="w-7 h-7 rounded-lg bg-[#F1F1F1] flex items-center justify-center text-[#78716C] hover:text-[#292524] transition-colors"
+          >
+            <span className="text-lg leading-none">+</span>
           </button>
         </div>
 
-        <div className="px-6 pb-8">
-          {!hasStaked ? (
-            <>
-              <h2 className="text-lg font-bold text-[#e8e8f0] mb-1">
-                Place Your Stake
-              </h2>
-              <p className="text-xs text-[#55556a] mb-5">
-                Choose a side and stake your credits
-              </p>
-
-              {/* Odds bar */}
-              <div className="mb-6">
-                <div className="flex justify-between text-xs mb-2">
-                  <span className="text-[#00d4aa] font-medium">
-                    Credible {crediblePct.toFixed(0)}%
-                  </span>
-                  <span className="text-[#ff4757] font-medium">
-                    Not Credible {(100 - crediblePct).toFixed(0)}%
-                  </span>
-                </div>
-                <div className="w-full h-2.5 bg-[#1a1a24] rounded-full overflow-hidden flex">
-                  <div
-                    className="h-full bg-gradient-to-r from-[#00d4aa] to-[#00b894] transition-all duration-500"
-                    style={{ width: `${crediblePct}%` }}
-                  />
-                  <div
-                    className="h-full bg-gradient-to-r from-[#ff6b6b] to-[#ff4757] transition-all duration-500"
-                    style={{ width: `${100 - crediblePct}%` }}
-                  />
-                </div>
-                <p className="text-[10px] text-[#44445a] mt-1.5 text-center">
-                  Total pool: {totalPool.toLocaleString()} credits
-                </p>
-              </div>
-
-              {/* Vote buttons */}
-              <div className="grid grid-cols-2 gap-3 mb-6">
-                <button
-                  onClick={() => setSelectedVote("credible")}
-                  className={`relative p-4 rounded-2xl border-2 transition-all duration-200 ${
-                    selectedVote === "credible"
-                      ? "border-[#00d4aa] bg-[#00d4aa]/8 shadow-[0_0_20px_rgba(0,212,170,0.15)]"
-                      : "border-[#1e1e2e] hover:border-[#00d4aa]/40"
-                  }`}
-                >
-                  <span
-                    className={`text-base font-bold ${
-                      selectedVote === "credible"
-                        ? "text-[#00d4aa]"
-                        : "text-[#8888a0]"
-                    }`}
-                  >
-                    Credible
-                  </span>
-                  <p className="text-[10px] text-[#55556a] mt-1">
-                    {mockCurrentRound.credibleCredits.toLocaleString()} staked
-                  </p>
-                </button>
-                <button
-                  onClick={() => setSelectedVote("not_credible")}
-                  className={`relative p-4 rounded-2xl border-2 transition-all duration-200 ${
-                    selectedVote === "not_credible"
-                      ? "border-[#ff4757] bg-[#ff4757]/8 shadow-[0_0_20px_rgba(255,71,87,0.15)]"
-                      : "border-[#1e1e2e] hover:border-[#ff4757]/40"
-                  }`}
-                >
-                  <span
-                    className={`text-base font-bold ${
-                      selectedVote === "not_credible"
-                        ? "text-[#ff4757]"
-                        : "text-[#8888a0]"
-                    }`}
-                  >
-                    Not Credible
-                  </span>
-                  <p className="text-[10px] text-[#55556a] mt-1">
-                    {mockCurrentRound.notCredibleCredits.toLocaleString()} staked
-                  </p>
-                </button>
-              </div>
-
-              {/* Stake amount */}
-              <div className="bg-[#0a0a0f] border border-[#1e1e2e] rounded-2xl p-5 mb-6">
-                <p className="text-xs text-[#8888a0] mb-3">Stake Amount</p>
-                <div className="flex items-center gap-4">
-                  <button
-                    onClick={() =>
-                      setStakeAmount(Math.max(1, stakeAmount - 10))
-                    }
-                    className="w-11 h-11 rounded-full bg-[#1a1a24] border border-[#2a2a3c] text-lg font-bold text-[#8888a0] hover:text-[#e8e8f0] hover:border-[#3a3a4c] transition-all active:scale-95"
-                  >
-                    -
-                  </button>
-                  <div className="flex-1 text-center">
-                    <span className="text-4xl font-bold text-[#e8e8f0] tabular-nums">
-                      {stakeAmount}
-                    </span>
-                    <p className="text-[10px] text-[#44445a] mt-0.5">credits</p>
-                  </div>
-                  <button
-                    onClick={() =>
-                      setStakeAmount(
-                        Math.min(mockUserProfile.credits, stakeAmount + 10)
-                      )
-                    }
-                    className="w-11 h-11 rounded-full bg-[#1a1a24] border border-[#2a2a3c] text-lg font-bold text-[#8888a0] hover:text-[#e8e8f0] hover:border-[#3a3a4c] transition-all active:scale-95"
-                  >
-                    +
-                  </button>
-                </div>
-                {/* Quick amount buttons */}
-                <div className="flex justify-center gap-2 mt-3">
-                  {[10, 25, 50, 100].map((amt) => (
-                    <button
-                      key={amt}
-                      onClick={() =>
-                        setStakeAmount(
-                          Math.min(mockUserProfile.credits, amt)
-                        )
-                      }
-                      className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                        stakeAmount === amt
-                          ? "bg-[#222233] text-[#e8e8f0]"
-                          : "text-[#55556a] hover:text-[#8888a0]"
-                      }`}
-                    >
-                      {amt}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-[10px] text-[#44445a] mt-2 text-center">
-                  Balance: {mockUserProfile.credits.toLocaleString()} credits
-                </p>
-              </div>
-
-              {/* Confirm */}
-              <button
-                onClick={() => selectedVote && setHasStaked(true)}
-                disabled={!selectedVote}
-                className={`w-full py-4 rounded-2xl font-bold text-base transition-all duration-200 ${
-                  selectedVote
-                    ? "bg-[#f59e0b] text-[#08080c] hover:bg-[#fbbf24] active:scale-[0.98] shadow-[0_0_30px_rgba(245,158,11,0.2)]"
-                    : "bg-[#1a1a24] text-[#44445a] cursor-not-allowed"
-                }`}
-              >
-                {selectedVote
-                  ? `Stake ${stakeAmount} on ${selectedVote === "credible" ? "Credible" : "Not Credible"}`
-                  : "Select a side to stake"}
-              </button>
-            </>
-          ) : (
-            /* Success state */
-            <div className="text-center py-8">
-              <div className="w-16 h-16 rounded-full bg-[#00d4aa]/10 border-2 border-[#00d4aa] flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">&#10003;</span>
-              </div>
-              <h2 className="text-xl font-bold text-[#e8e8f0] mb-2">
-                Stake Placed!
-              </h2>
-              <p className="text-sm text-[#8888a0] mb-1">
-                {stakeAmount} credits on{" "}
-                <span
-                  className="font-semibold"
-                  style={{
-                    color:
-                      selectedVote === "credible" ? "#00d4aa" : "#ff4757",
-                  }}
-                >
-                  {selectedVote === "credible" ? "Credible" : "Not Credible"}
-                </span>
-              </p>
-              <p className="text-xs text-[#55556a]">
-                Results will be revealed when the round closes
-              </p>
-              <button
-                onClick={onClose}
-                className="mt-6 px-8 py-3 rounded-xl bg-[#1a1a24] border border-[#2a2a3c] text-sm font-medium text-[#e8e8f0] hover:bg-[#222233] transition-all"
-              >
-                Done
-              </button>
-            </div>
-          )}
+        {/* Quick amounts */}
+        <div className="flex gap-2">
+          {[10, 25, 50, 100].map((amt) => (
+            <button
+              key={amt}
+              onClick={() =>
+                setStakeAmount(Math.min(CURRENT_USER.credits, amt))
+              }
+              className={`flex-1 py-2 rounded-lg font-credit text-xs font-semibold transition-all ${
+                stakeAmount === amt
+                  ? "bg-[#C2724A]/10 text-[#C2724A] border border-[#C2724A]"
+                  : "bg-[#F1F1F1] text-[#78716C]"
+              }`}
+            >
+              {amt}
+            </button>
+          ))}
         </div>
+      </div>
+
+      {/* Vote buttons */}
+      <div className="flex gap-2.5 pt-1">
+        <button
+          onClick={() => {
+            setSelectedVote("credible");
+            setHasStaked(true);
+          }}
+          className="flex-1 flex items-center justify-center gap-2 h-[52px] rounded-xl bg-[#0D9488] text-white font-bold text-[15px] hover:bg-[#0D9488]/90 active:scale-[0.98] transition-all"
+        >
+          <ShieldCheck className="w-[18px] h-[18px]" />
+          Credible
+        </button>
+        <button
+          onClick={() => {
+            setSelectedVote("not_credible");
+            setHasStaked(true);
+          }}
+          className="flex-1 flex items-center justify-center gap-2 h-[52px] rounded-xl bg-[#292524] text-white font-bold text-[15px] hover:bg-[#292524]/90 active:scale-[0.98] transition-all"
+        >
+          <ShieldX className="w-[18px] h-[18px]" />
+          Not Credible
+        </button>
       </div>
     </div>
   );
