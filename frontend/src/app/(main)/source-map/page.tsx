@@ -32,37 +32,23 @@ const SECTORS: SectorDef[] = [
     id: "technology",
     label: "Technology & Science",
     bubbles: [
-      { id: "reuters", name: "Reuters",  score: 94, color: credColor(94) },
-      { id: "ap",      name: "AP News",  score: 91, color: credColor(91) },
-      { id: "bbc",     name: "BBC",      score: 88, color: credColor(88) },
-      { id: "verge",   name: "Verge",    score: 85, color: credColor(85) },
-      { id: "wired",   name: "Wired",    score: 82, color: credColor(82) },
-      { id: "sciam",   name: "Sci.Am",   score: 86, color: credColor(86) },
-      { id: "ars",     name: "Ars Tech", score: 89, color: credColor(89) },
-      { id: "mit",     name: "MIT TR",   score: 87, color: credColor(87) },
-      { id: "zdnet",   name: "ZDNet",    score: 79, color: credColor(79) },
-      { id: "nat",     name: "Nature",   score: 90, color: credColor(90) },
-      { id: "cnet",    name: "CNET",     score: 51, color: credColor(51) },
-      { id: "giz",     name: "Gizmodo",  score: 62, color: credColor(62) },
-      { id: "tnw",     name: "TNW",      score: 46, color: credColor(46) },
-      { id: "npr",     name: "NPR",      score: 43, color: credColor(43) },
-      { id: "tc",      name: "TechCr",   score: 38, color: credColor(38) },
-      { id: "engd",    name: "Engadget", score: 35, color: credColor(35) },
+      { id: "reuters", name: "Reuters", score: 94, color: credColor(94) },
+      { id: "nat",     name: "Nature",  score: 90, color: credColor(90) },
+      { id: "bbc",     name: "BBC",     score: 88, color: credColor(88) },
+      { id: "wired",   name: "Wired",   score: 82, color: credColor(82) },
+      { id: "cnet",    name: "CNET",    score: 51, color: credColor(51) },
+      { id: "tc",      name: "TechCr.", score: 38, color: credColor(38) },
     ],
   },
   {
     id: "politics",
     label: "Politics & Opinion",
     bubbles: [
-      { id: "guard",  name: "Guardian",      score: 77, color: credColor(77) },
-      { id: "alj",    name: "Al Jazeera",    score: 71, color: credColor(71) },
-      { id: "scmp",   name: "SCMP",          score: 67, color: credColor(67) },
-      { id: "cnn",    name: "CNN",           score: 41, color: credColor(41) },
-      { id: "st",     name: "Straits Times", score: 29, color: credColor(29) },
-      { id: "pol",    name: "Politico",      score: 33, color: credColor(33) },
-      { id: "msn",    name: "MSN",           score: 39, color: credColor(39) },
-      { id: "fox",    name: "Fox",           score: 22, color: credColor(22) },
-      { id: "rt",     name: "RT",            score: 18, color: credColor(18) },
+      { id: "guard", name: "Guardian",   score: 77, color: credColor(77) },
+      { id: "alj",   name: "Al Jazeera", score: 71, color: credColor(71) },
+      { id: "cnn",   name: "CNN",        score: 41, color: credColor(41) },
+      { id: "fox",   name: "Fox News",   score: 22, color: credColor(22) },
+      { id: "rt",    name: "RT",         score: 18, color: credColor(18) },
     ],
   },
   {
@@ -71,70 +57,52 @@ const SECTORS: SectorDef[] = [
     bubbles: [
       { id: "bloom",  name: "Bloomberg", score: 91, color: credColor(91) },
       { id: "ft",     name: "FT",        score: 88, color: credColor(88) },
-      { id: "forbes", name: "Forbes",    score: 82, color: credColor(82) },
-      { id: "nik",    name: "Nikkei",    score: 72, color: credColor(72) },
-      { id: "cnbc",   name: "CNBC",      score: 44, color: credColor(44) },
-      { id: "inc",    name: "Inc.",       score: 46, color: credColor(46) },
       { id: "wsj",    name: "WSJ",       score: 48, color: credColor(48) },
+      { id: "cnbc",   name: "CNBC",      score: 44, color: credColor(44) },
+      { id: "forbes", name: "Forbes",    score: 82, color: credColor(82) },
     ],
   },
   {
     id: "health",
     label: "Health & Wellness",
     bubbles: [
-      { id: "nih",    name: "NIH",       score: 95, color: credColor(95) },
-      { id: "lancet", name: "Lancet",    score: 93, color: credColor(93) },
-      { id: "who",    name: "WHO",       score: 92, color: credColor(92) },
-      { id: "nejm",   name: "NEJM",      score: 91, color: credColor(91) },
-      { id: "mayo",   name: "Mayo",      score: 90, color: credColor(90) },
-      { id: "cdc",    name: "CDC",       score: 88, color: credColor(88) },
-      { id: "mnt",    name: "MedNews",   score: 58, color: credColor(58) },
-      { id: "webmd",  name: "WebMD",     score: 52, color: credColor(52) },
-      { id: "hline",  name: "Hlthline",  score: 31, color: credColor(31) },
-      { id: "droz",   name: "Dr. Oz",    score: 27, color: credColor(27) },
+      { id: "nih",    name: "NIH",    score: 95, color: credColor(95) },
+      { id: "who",    name: "WHO",    score: 92, color: credColor(92) },
+      { id: "lancet", name: "Lancet", score: 93, color: credColor(93) },
+      { id: "webmd",  name: "WebMD",  score: 52, color: credColor(52) },
+      { id: "droz",   name: "Dr. Oz", score: 27, color: credColor(27) },
     ],
   },
   {
     id: "entertainment",
     label: "Entertainment",
     bubbles: [
-      { id: "variety", name: "Variety",  score: 84, color: credColor(84) },
-      { id: "ew",      name: "Ent.Wkly", score: 78, color: credColor(78) },
-      { id: "ign",     name: "IGN",      score: 76, color: credColor(76) },
-      { id: "av",      name: "AV Club",  score: 74, color: credColor(74) },
-      { id: "ds",      name: "DeadSpin", score: 79, color: credColor(79) },
-      { id: "people",  name: "People",   score: 68, color: credColor(68) },
-      { id: "vultr",   name: "Vulture",  score: 63, color: credColor(63) },
-      { id: "thr",     name: "THR",      score: 55, color: credColor(55) },
-      { id: "pchfk",   name: "Pitchfork",score: 32, color: credColor(32) },
-      { id: "eexcl",   name: "E!",       score: 25, color: credColor(25) },
-      { id: "tmz",     name: "TMZ",      score: 12, color: credColor(12) },
-      { id: "buzz",    name: "BuzzFeed", score: 19, color: credColor(19) },
+      { id: "variety", name: "Variety",   score: 84, color: credColor(84) },
+      { id: "ign",     name: "IGN",       score: 76, color: credColor(76) },
+      { id: "people",  name: "People",    score: 68, color: credColor(68) },
+      { id: "tmz",     name: "TMZ",       score: 12, color: credColor(12) },
+      { id: "buzz",    name: "BuzzFeed",  score: 19, color: credColor(19) },
     ],
   },
   {
     id: "lifestyle",
     label: "Lifestyle",
     bubbles: [
-      { id: "harpers", name: "H.Bazaar", score: 83, color: credColor(83) },
-      { id: "vogue",   name: "Vogue",    score: 81, color: credColor(81) },
-      { id: "elle",    name: "Elle",     score: 77, color: credColor(77) },
-      { id: "instyle", name: "InStyle",  score: 85, color: credColor(85) },
-      { id: "cosmo",   name: "Cosmo",    score: 69, color: credColor(69) },
-      { id: "gq",      name: "GQ",       score: 43, color: credColor(43) },
-      { id: "tatler",  name: "Tatler",   score: 42, color: credColor(42) },
-      { id: "esquire", name: "Esquire",  score: 49, color: credColor(49) },
+      { id: "vogue",   name: "Vogue",   score: 81, color: credColor(81) },
+      { id: "instyle", name: "InStyle", score: 85, color: credColor(85) },
+      { id: "elle",    name: "Elle",    score: 77, color: credColor(77) },
+      { id: "gq",      name: "GQ",      score: 43, color: credColor(43) },
+      { id: "cosmo",   name: "Cosmo",   score: 69, color: credColor(69) },
     ],
   },
   {
     id: "environment",
     label: "Environment",
     bubbles: [
-      { id: "natgeo",  name: "Nat. Geo",  score: 89, color: credColor(89) },
-      { id: "esci",    name: "Earth Sci", score: 84, color: credColor(84) },
-      { id: "cnnclm",  name: "CNN Clim.", score: 76, color: credColor(76) },
-      { id: "grpce",   name: "Greenpeace",score: 47, color: credColor(47) },
-      { id: "dmail",   name: "D.Mail",    score: 38, color: credColor(38) },
+      { id: "natgeo", name: "Nat. Geo",   score: 89, color: credColor(89) },
+      { id: "esci",   name: "Earth Sci",  score: 84, color: credColor(84) },
+      { id: "cnnclm", name: "CNN Clim.",  score: 76, color: credColor(76) },
+      { id: "dmail",  name: "Daily Mail", score: 38, color: credColor(38) },
     ],
   },
 ];
@@ -157,20 +125,16 @@ function packCircles(
 
   const availH = H - labelH;
 
-  // Score → radius weight (area proportional to score)
-  // Min score maps to minR, max to maxR
+  // Score → radius: area proportional to score
   const scores = bubbles.map((b) => Math.max(b.score, 10));
-  const totalArea = W * availH * 0.82; // target fill ~82% of area
-  const sumSqScores = scores.reduce((s, sc) => s + sc, 0);
-  // radius = k * sqrt(score), k chosen so total area = target
-  // sum(pi * (k*sqrt(sc))^2) = totalArea => k^2 * pi * sumScores = totalArea
   const sumScores = scores.reduce((s, sc) => s + sc, 0);
+  // Fill 90% of panel area with circles
+  const totalArea = W * availH * 0.90;
   const k = Math.sqrt(totalArea / (Math.PI * sumScores));
-
   const radii = scores.map((sc) => Math.max(k * Math.sqrt(sc), padding + 2));
 
-  // Clamp radii so no single bubble exceeds ~55% of min dimension
-  const maxAllowed = Math.min(W, availH) * 0.52;
+  // Allow bubbles up to 80% of the shorter panel dimension
+  const maxAllowed = Math.min(W, availH) * 0.80;
   const scale = Math.min(1, maxAllowed / Math.max(...radii));
   const r = radii.map((ri) => ri * scale);
 
@@ -239,13 +203,13 @@ function packCircles(
 
 // Design viewbox dimensions per sector
 const SECTOR_DIMS: Record<string, { w: number; h: number }> = {
-  technology:    { w: 300, h: 360 },
-  politics:      { w: 200, h: 290 },
-  finance:       { w: 200, h: 200 },
-  health:        { w: 260, h: 280 },
-  entertainment: { w: 260, h: 280 },
-  lifestyle:     { w: 300, h: 220 },
-  environment:   { w: 200, h: 220 },
+  technology:    { w: 220, h: 240 },
+  politics:      { w: 160, h: 200 },
+  finance:       { w: 160, h: 160 },
+  health:        { w: 200, h: 200 },
+  entertainment: { w: 200, h: 200 },
+  lifestyle:     { w: 220, h: 160 },
+  environment:   { w: 160, h: 160 },
 };
 
 const PACKED: Record<string, PackedCircle[]> = Object.fromEntries(
@@ -558,27 +522,27 @@ export default function SourceMapPage() {
       <div className="flex-1 pb-24 overflow-y-auto">
         <div className="w-full px-2 space-y-2" style={{ maxWidth: 480, margin: "0 auto" }}>
 
-          {/* Row 0: Technology(wide) | Politics(narrow) */}
+          {/* Row 0: Technology(wide) | Politics+Finance(narrow stacked) */}
           <div className="flex gap-1.5">
             <div
               ref={(el) => { sectorRefs.current.technology = el; }}
               className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#F0FAFA]"
-              style={{ flex: "300 0 0%", aspectRatio: "300 / 360" }}
+              style={{ flex: "220 0 0%", aspectRatio: "220 / 240" }}
             >
               <BubbleSVG sector={byId.technology} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
             </div>
-            <div className="flex flex-col gap-1.5" style={{ flex: "200 0 0%" }}>
+            <div className="flex flex-col gap-1.5" style={{ flex: "160 0 0%" }}>
               <div
                 ref={(el) => { sectorRefs.current.politics = el; }}
                 className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FEF9F5]"
-                style={{ aspectRatio: "200 / 290" }}
+                style={{ aspectRatio: "160 / 200" }}
               >
                 <BubbleSVG sector={byId.politics} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
               </div>
               <div
                 ref={(el) => { sectorRefs.current.finance = el; }}
                 className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFBF0]"
-                style={{ aspectRatio: "200 / 200" }}
+                style={{ aspectRatio: "160 / 160" }}
               >
                 <BubbleSVG sector={byId.finance} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
               </div>
@@ -590,14 +554,14 @@ export default function SourceMapPage() {
             <div
               ref={(el) => { sectorRefs.current.health = el; }}
               className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#F0FAFA]"
-              style={{ flex: "260 0 0%", aspectRatio: "260 / 280" }}
+              style={{ flex: "200 0 0%", aspectRatio: "200 / 200" }}
             >
               <BubbleSVG sector={byId.health} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
             </div>
             <div
               ref={(el) => { sectorRefs.current.entertainment = el; }}
               className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FEF9F5]"
-              style={{ flex: "260 0 0%", aspectRatio: "260 / 280" }}
+              style={{ flex: "200 0 0%", aspectRatio: "200 / 200" }}
             >
               <BubbleSVG sector={byId.entertainment} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
             </div>
@@ -608,14 +572,14 @@ export default function SourceMapPage() {
             <div
               ref={(el) => { sectorRefs.current.lifestyle = el; }}
               className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFBF0]"
-              style={{ flex: "300 0 0%", aspectRatio: "300 / 220" }}
+              style={{ flex: "220 0 0%", aspectRatio: "220 / 160" }}
             >
               <BubbleSVG sector={byId.lifestyle} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
             </div>
             <div
               ref={(el) => { sectorRefs.current.environment = el; }}
               className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#F0FAFA]"
-              style={{ flex: "200 0 0%", aspectRatio: "200 / 220" }}
+              style={{ flex: "160 0 0%", aspectRatio: "160 / 160" }}
             >
               <BubbleSVG sector={byId.environment} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
             </div>

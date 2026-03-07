@@ -123,87 +123,53 @@ export type MapPublisher = {
 };
 
 export const MAP_PUBLISHERS: MapPublisher[] = [
-  // Technology & Science
-  { id: "m-reuters",   name: "Reuters",               shortName: "Reuters",   credibility: 94, sector: "tech_science" },
-  { id: "m-apnews",    name: "AP News",                shortName: "AP News",   credibility: 91, sector: "tech_science" },
-  { id: "m-bbc",       name: "BBC",                    shortName: "BBC",       credibility: 88, sector: "tech_science" },
-  { id: "m-npr",       name: "NPR",                    shortName: "NPR",       credibility: 43, sector: "tech_science" },
-  { id: "m-wired",     name: "Wired",                  shortName: "Wired",     credibility: 82, sector: "tech_science" },
-  { id: "m-verge",     name: "The Verge",              shortName: "Verge",     credibility: 85, sector: "tech_science" },
-  { id: "m-tc",        name: "TechCrunch",             shortName: "TC",        credibility: 26, sector: "tech_science" },
-  { id: "m-ars",       name: "Ars Technica",           shortName: "Ars",       credibility: 80, sector: "tech_science" },
-  { id: "m-cnet",      name: "CNET",                   shortName: "CNET",      credibility: 81, sector: "tech_science" },
-  { id: "m-sciam",     name: "Scientific American",    shortName: "SciAm",     credibility: 88, sector: "tech_science" },
-  { id: "m-mit",       name: "MIT Tech Review",        shortName: "MIT",       credibility: 87, sector: "tech_science" },
-  { id: "m-zdnet",     name: "ZDNet",                  shortName: "ZDNet",     credibility: 75, sector: "tech_science" },
-  { id: "m-engadget",  name: "Engadget",               shortName: "Engd.",     credibility: 38, sector: "tech_science" },
-  { id: "m-gizmodo",   name: "Gizmodo",                shortName: "Glz.",      credibility: 33, sector: "tech_science" },
-  { id: "m-tnw",       name: "The Next Web",           shortName: "TNW",       credibility: 46, sector: "tech_science" },
-  { id: "m-nature",    name: "Nature",                 shortName: "Nat.",      credibility: 41, sector: "tech_science" },
+  // Technology & Science (5)
+  { id: "m-reuters",   name: "Reuters",             shortName: "Reuters", credibility: 94, sector: "tech_science" },
+  { id: "m-nature",    name: "Nature",              shortName: "Nature",  credibility: 91, sector: "tech_science" },
+  { id: "m-wired",     name: "Wired",               shortName: "Wired",   credibility: 82, sector: "tech_science" },
+  { id: "m-cnet",      name: "CNET",                shortName: "CNET",    credibility: 51, sector: "tech_science" },
+  { id: "m-tc",        name: "TechCrunch",          shortName: "TC",      credibility: 26, sector: "tech_science" },
 
-  // Politics & Opinion
-  { id: "m-straitstimes", name: "Straits Times",       shortName: "Straits T.", credibility: 29, sector: "politics_opinion" },
-  { id: "m-guardian",  name: "The Guardian",           shortName: "Guardian",  credibility: 77, sector: "politics_opinion" },
-  { id: "m-aljazeera", name: "Al Jazeera",             shortName: "Al Jaz.",   credibility: 71, sector: "politics_opinion" },
-  { id: "m-fox",       name: "Fox News",               shortName: "Fox",       credibility: 22, sector: "politics_opinion" },
-  { id: "m-cnn",       name: "CNN",                    shortName: "CNN",       credibility: 41, sector: "politics_opinion" },
-  { id: "m-scmp",      name: "SCMP",                   shortName: "SCMP",      credibility: 30, sector: "politics_opinion" },
-  { id: "m-msn",       name: "MSN News",               shortName: "MSN",       credibility: 29, sector: "politics_opinion" },
-  { id: "m-politico",  name: "Politico",               shortName: "Pol.",      credibility: 23, sector: "politics_opinion" },
-  { id: "m-rt",        name: "RT",                     shortName: "RT",        credibility: 18, sector: "politics_opinion" },
+  // Politics & Opinion (5)
+  { id: "m-guardian",  name: "The Guardian",        shortName: "Guardian", credibility: 77, sector: "politics_opinion" },
+  { id: "m-aljazeera", name: "Al Jazeera",          shortName: "Al Jaz.", credibility: 71, sector: "politics_opinion" },
+  { id: "m-cnn",       name: "CNN",                 shortName: "CNN",     credibility: 41, sector: "politics_opinion" },
+  { id: "m-fox",       name: "Fox News",            shortName: "Fox",     credibility: 22, sector: "politics_opinion" },
+  { id: "m-rt",        name: "RT",                  shortName: "RT",      credibility: 18, sector: "politics_opinion" },
 
-  // Business & Finance
-  { id: "m-bloomberg", name: "Bloomberg",              shortName: "Bloom.",    credibility: 91, sector: "business_finance" },
-  { id: "m-wsj",       name: "Wall Street Journal",    shortName: "WSJ",       credibility: 48, sector: "business_finance" },
-  { id: "m-ft",        name: "Financial Times",        shortName: "FT",        credibility: 86, sector: "business_finance" },
-  { id: "m-forbes",    name: "Forbes",                 shortName: "Forbes",    credibility: 82, sector: "business_finance" },
-  { id: "m-economist", name: "The Economist",          shortName: "Econ.",     credibility: 73, sector: "business_finance" },
-  { id: "m-cnbc",      name: "CNBC",                   shortName: "CNBC",      credibility: 44, sector: "business_finance" },
-  { id: "m-nikkei",    name: "Nikkei",                 shortName: "Nik.",      credibility: 72, sector: "business_finance" },
-  { id: "m-inc",       name: "Inc. Magazine",          shortName: "Inc.",      credibility: 58, sector: "business_finance" },
+  // Business & Finance (5)
+  { id: "m-bloomberg", name: "Bloomberg",           shortName: "Bloom.",  credibility: 91, sector: "business_finance" },
+  { id: "m-ft",        name: "Financial Times",     shortName: "FT",      credibility: 86, sector: "business_finance" },
+  { id: "m-forbes",    name: "Forbes",              shortName: "Forbes",  credibility: 82, sector: "business_finance" },
+  { id: "m-wsj",       name: "Wall Street Journal", shortName: "WSJ",     credibility: 48, sector: "business_finance" },
+  { id: "m-cnbc",      name: "CNBC",                shortName: "CNBC",    credibility: 44, sector: "business_finance" },
 
-  // Health & Wellness
-  { id: "m-who",       name: "WHO",                    shortName: "WHO",       credibility: 92, sector: "health_wellness" },
-  { id: "m-webmd",     name: "WebMD",                  shortName: "WebMD",     credibility: 88, sector: "health_wellness" },
-  { id: "m-mayo",      name: "Mayo Clinic",            shortName: "Mayo",      credibility: 90, sector: "health_wellness" },
-  { id: "m-healthline",name: "Healthline",             shortName: "H.Line",    credibility: 91, sector: "health_wellness" },
-  { id: "m-nih",       name: "NIH",                    shortName: "NIH",       credibility: 95, sector: "health_wellness" },
-  { id: "m-mint",      name: "Mint Health",            shortName: "MINT",      credibility: 64, sector: "health_wellness" },
-  { id: "m-lancet",    name: "The Lancet",             shortName: "Lancet",    credibility: 91, sector: "health_wellness" },
-  { id: "m-draxe",     name: "Dr. Axe",                shortName: "Dr.Ax",     credibility: 27, sector: "health_wellness" },
-  { id: "m-neim",      name: "NEIM",                   shortName: "NEIM",      credibility: 91, sector: "health_wellness" },
-  { id: "m-cdc",       name: "CDC",                    shortName: "CDC",       credibility: 88, sector: "health_wellness" },
+  // Health & Wellness (5)
+  { id: "m-nih",       name: "NIH",                 shortName: "NIH",     credibility: 95, sector: "health_wellness" },
+  { id: "m-who",       name: "WHO",                 shortName: "WHO",     credibility: 92, sector: "health_wellness" },
+  { id: "m-lancet",    name: "The Lancet",          shortName: "Lancet",  credibility: 91, sector: "health_wellness" },
+  { id: "m-webmd",     name: "WebMD",               shortName: "WebMD",   credibility: 52, sector: "health_wellness" },
+  { id: "m-draxe",     name: "Dr. Axe",             shortName: "Dr.Axe",  credibility: 27, sector: "health_wellness" },
 
-  // Entertainment
-  { id: "m-variety",   name: "Variety",                shortName: "Variety",   credibility: 84, sector: "entertainment" },
-  { id: "m-thr",       name: "The Hollywood Reporter", shortName: "THR",       credibility: 85, sector: "entertainment" },
-  { id: "m-ew",        name: "Entertainment Weekly",   shortName: "EW",        credibility: 76, sector: "entertainment" },
-  { id: "m-tmz",       name: "TMZ",                    shortName: "TMZ",       credibility: 39, sector: "entertainment" },
-  { id: "m-buzzfeed",  name: "BuzzFeed",               shortName: "Buzz",      credibility: 28, sector: "entertainment" },
-  { id: "m-ign",       name: "IGN",                    shortName: "IGN",       credibility: 76, sector: "entertainment" },
-  { id: "m-people",    name: "People",                 shortName: "People",    credibility: 65, sector: "entertainment" },
-  { id: "m-vulture",   name: "Vulture",                shortName: "Vultr",     credibility: 9,  sector: "entertainment" },
-  { id: "m-el",        name: "Entertainment Tonight",  shortName: "ET",        credibility: 31, sector: "entertainment" },
-  { id: "m-polygon",   name: "Polygon",                shortName: "Polyg.",    credibility: 74, sector: "entertainment" },
-  { id: "m-av",        name: "The A.V. Club",          shortName: "AV",        credibility: 74, sector: "entertainment" },
-  { id: "m-db",        name: "Deadline",               shortName: "D8",        credibility: 79, sector: "entertainment" },
+  // Entertainment (5)
+  { id: "m-variety",   name: "Variety",             shortName: "Variety", credibility: 84, sector: "entertainment" },
+  { id: "m-ign",       name: "IGN",                 shortName: "IGN",     credibility: 76, sector: "entertainment" },
+  { id: "m-people",    name: "People",              shortName: "People",  credibility: 65, sector: "entertainment" },
+  { id: "m-tmz",       name: "TMZ",                 shortName: "TMZ",     credibility: 12, sector: "entertainment" },
+  { id: "m-buzzfeed",  name: "BuzzFeed",            shortName: "Buzz",    credibility: 19, sector: "entertainment" },
 
-  // Lifestyle
-  { id: "m-vogue",     name: "Vogue",                  shortName: "Vogue",     credibility: 81, sector: "lifestyle" },
-  { id: "m-gq",        name: "GQ",                     shortName: "GQ",        credibility: 55, sector: "lifestyle" },
-  { id: "m-elle",      name: "Elle",                   shortName: "Elle",      credibility: 77, sector: "lifestyle" },
-  { id: "m-esquire",   name: "Esquire",                shortName: "Esqr",      credibility: 49, sector: "lifestyle" },
-  { id: "m-hbazaar",   name: "Harper's Bazaar",        shortName: "H.Bz",      credibility: 67, sector: "lifestyle" },
-  { id: "m-tatler",    name: "Tatler",                 shortName: "Tat.",      credibility: 62, sector: "lifestyle" },
-  { id: "m-canoo",     name: "Condé Nast",             shortName: "Cano.",     credibility: 52, sector: "lifestyle" },
-  { id: "m-instyle",   name: "InStyle",                shortName: "InSl.",     credibility: 61, sector: "lifestyle" },
+  // Lifestyle (5)
+  { id: "m-vogue",     name: "Vogue",               shortName: "Vogue",   credibility: 81, sector: "lifestyle" },
+  { id: "m-elle",      name: "Elle",                shortName: "Elle",    credibility: 77, sector: "lifestyle" },
+  { id: "m-hbazaar",   name: "Harper's Bazaar",     shortName: "H.Baz",   credibility: 67, sector: "lifestyle" },
+  { id: "m-gq",        name: "GQ",                  shortName: "GQ",      credibility: 55, sector: "lifestyle" },
+  { id: "m-esquire",   name: "Esquire",             shortName: "Esquire", credibility: 49, sector: "lifestyle" },
 
-  // Environment
-  { id: "m-natgeo",    name: "National Geographic",    shortName: "Nat Geo",   credibility: 89, sector: "environment" },
-  { id: "m-dmail",     name: "Daily Mail",             shortName: "D.Mail",    credibility: 38, sector: "environment" },
-  { id: "m-esci",      name: "Earth Science",          shortName: "E.Sci",     credibility: 84, sector: "environment" },
-  { id: "m-grnpeace",  name: "Greenpeace",             shortName: "GrPce",     credibility: 47, sector: "environment" },
-  { id: "m-cnn-env",   name: "CNN Climate",            shortName: "CNN",       credibility: 76, sector: "environment" },
+  // Environment (4)
+  { id: "m-natgeo",    name: "National Geographic", shortName: "Nat Geo", credibility: 89, sector: "environment" },
+  { id: "m-esci",      name: "Earth Science",       shortName: "E.Sci",   credibility: 84, sector: "environment" },
+  { id: "m-cnn-env",   name: "CNN Climate",         shortName: "CNN Clim",credibility: 76, sector: "environment" },
+  { id: "m-dmail",     name: "Daily Mail",          shortName: "D.Mail",  credibility: 38, sector: "environment" },
 ];
 
 // ── Languages ──
