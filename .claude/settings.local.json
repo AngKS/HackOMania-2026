@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx create-next-app@latest frontend --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --use-npm --no-turbopack)",
+      "Bash(where npm)",
+      "Bash(where npx)",
+      "Bash(where node)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/nodejs:/c/Users/juliu/AppData/Roaming/npm\")",
+      "Bash(node --version)",
+      "Read(//c/Program Files/**)",
+      "Read(//c/Users/juliu/Desktop/Hackominia 2026/HackOMania-2026/$LOCALAPPDATA/**)",
+      "Read(//c/Users/juliu/Desktop/Hackominia 2026/HackOMania-2026/$HOME/**)",
+      "Read(//c/Users/juliu/Desktop/Hackominia 2026/HackOMania-2026/$HOME/AppData/Local/**)",
+      "Bash(export PATH=\"$PATH:/c/Program Files/nodejs\")",
+      "Bash(npm --version)",
+      "Bash(npx create-next-app@latest frontend --yes --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --use-npm --no-turbopack)",
+      "Bash(npm install gsap axios zod @tanstack/react-router @tanstack/react-form lucide-react)",
+      "Bash(npx shadcn@latest init --defaults --force)",
+      "Bash(npx shadcn@latest add card badge dialog input separator scroll-area avatar tabs progress --yes)"
+    ]
+  }
+}
