@@ -316,7 +316,23 @@ export default function ArticleViewPage() {
       {/* Fixed bottom CTA */}
       <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-[#E7E5E4] bg-[#FAFAF9]/90 backdrop-blur-xl px-5 py-4 safe-bottom">
         <div className="mx-auto max-w-2xl">
-          {canVote ? (
+          {round.status !== "open" ? (
+            /* ── Closed / Settled: show result, no staking ── */
+            <div className="flex items-center justify-between rounded-xl bg-[#F1F1F1] border border-[#E7E5E4] px-4 h-12">
+              <div className="flex items-center gap-2 text-[#78716C]">
+                <Lock className="h-4 w-4" />
+                <span className="text-sm font-medium">Market closed</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-credit text-sm font-bold text-[#0D9488]">
+                  {crediblePct}% Credible
+                </span>
+                <span className="font-credit text-xs text-[#A8A29E]">
+                  final
+                </span>
+              </div>
+            </div>
+          ) : canVote ? (
             <button
               onClick={() => router.push(`/vote/${article.article_id}`)}
               className="flex w-full items-center justify-center gap-2 rounded-xl h-12 text-base font-bold text-white bg-[#C2724A] hover:bg-[#A85D3A] transition-all"

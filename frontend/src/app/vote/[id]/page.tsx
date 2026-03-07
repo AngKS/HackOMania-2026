@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,12 +55,23 @@ export default function VotePage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
+  // Redirect away if round is no longer open
+  useEffect(() => {
+    if (article && round && round.status !== "open") {
+      router.replace(`/article/${articleId}`);
+    }
+  }, [article, round, articleId, router]);
+
   if (!article || !round) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-muted-foreground">
         Article not found
       </div>
     );
+  }
+
+  if (round.status !== "open") {
+    return null;
   }
 
   const stake = parseInt(stakeAmount) || 0;
