@@ -71,14 +71,19 @@ def _create_transactional_tables(client):
     client.command("""
         CREATE TABLE IF NOT EXISTS users (
             user_id UUID CODEC(ZSTD(1)),
+            google_sub String CODEC(LZ4HC),
             username String CODEC(LZ4HC),
             email String CODEC(LZ4HC),
+            picture_url Nullable(String) CODEC(LZ4HC),
             credits Int32 DEFAULT 100 CODEC(T64, ZSTD(1)),
             created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
             updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
         ) ENGINE = ReplacingMergeTree(updated_at)
         ORDER BY user_id
     """)
+    # Migrate existing tables that may lack new columns
+    client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub String CODEC(LZ4HC) AFTER user_id")
+    client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS picture_url Nullable(String) CODEC(LZ4HC) AFTER email")
 
     client.command("""
         CREATE TABLE IF NOT EXISTS credit_transactions (

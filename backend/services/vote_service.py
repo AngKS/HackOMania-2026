@@ -200,13 +200,16 @@ def place_vote(
     # 6. Deduct credits — update user + insert credit_transaction
     client.insert("users", [[
         user_id,
+        user_data.get("google_sub", ""),
         user_data["username"],
         user_data["email"],
+        user_data.get("picture_url"),
         new_balance,
         user_data["created_at"],
         now,
     ]], column_names=[
-        "user_id", "username", "email", "credits", "created_at", "updated_at",
+        "user_id", "google_sub", "username", "email", "picture_url",
+        "credits", "created_at", "updated_at",
     ])
 
     client.insert("credit_transactions", [[

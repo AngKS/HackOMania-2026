@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI
 
 from . import clickhouse
-from .routers import analytics, articles, comments, settlement, summary, votes
+from .routers import analytics, articles, auth, comments, settlement, summary, votes
 from .services import settlement_service
 
 
@@ -55,6 +55,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Truth Exchange API", lifespan=lifespan)
+app.include_router(auth.router)
 app.include_router(articles.router)
 app.include_router(analytics.router)
 app.include_router(comments.router)
