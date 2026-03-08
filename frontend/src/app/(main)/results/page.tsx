@@ -2,16 +2,16 @@
 
 import { useState, useMemo } from "react";
 import {
-  Coins,
   ShieldCheck,
   ShieldX,
   Calendar,
   Lock,
+  ChevronDown,
+  Trophy,
 } from "lucide-react";
 import { useSettledRounds, useArticles, useSources, useUserVote } from "@/lib/queries";
 import type { Round, Article } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
-import { useUser } from "@/lib/user-context";
 import { ResultDetailDialog } from "@/components/result-detail-dialog";
 
 type FilterTab = "all" | "won" | "lost" | "no_vote";
@@ -54,8 +54,7 @@ function FilterPillsSkeleton() {
 
 function ResultCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-[#E7E5E4] bg-white overflow-hidden break-inside-avoid">
-      {/* Top row */}
+    <div className="rounded-2xl border border-[#E7E5E4] bg-white overflow-hidden">
       <div className="flex items-start justify-between px-5 pt-5 pb-3 pl-6">
         <Skeleton className="h-6 w-20 rounded-full" />
         <div className="flex flex-col items-end gap-1.5">
@@ -63,28 +62,17 @@ function ResultCardSkeleton() {
           <Skeleton className="h-3 w-16 rounded" />
         </div>
       </div>
-      {/* Tags */}
       <div className="flex items-center gap-2 px-5 pl-6 pb-2">
         <Skeleton className="h-5 w-16 rounded" />
         <Skeleton className="h-5 w-16 rounded" />
-        <div className="ml-auto">
-          <Skeleton className="h-3 w-28 rounded" />
-        </div>
+        <div className="ml-auto"><Skeleton className="h-3 w-28 rounded" /></div>
       </div>
-      {/* Headline */}
       <div className="px-5 pl-6 pb-3 space-y-1.5">
         <Skeleton className="h-4 w-full rounded" />
         <Skeleton className="h-4 w-3/4 rounded" />
       </div>
-      {/* Split bar */}
-      <div className="mx-5 ml-6 mb-3">
-        <Skeleton className="h-1.5 w-full rounded-full" />
-      </div>
-      {/* Source */}
-      <div className="mx-5 ml-6 mb-4">
-        <Skeleton className="h-10 w-full rounded-xl" />
-      </div>
-      {/* Footer */}
+      <div className="mx-5 ml-6 mb-3"><Skeleton className="h-1.5 w-full rounded-full" /></div>
+      <div className="mx-5 ml-6 mb-4"><Skeleton className="h-10 w-full rounded-xl" /></div>
       <div className="border-t border-[#E7E5E4]/60 px-5 pl-6 py-3 flex items-center justify-between">
         <div className="space-y-1.5">
           <Skeleton className="h-2.5 w-10 rounded" />
@@ -99,11 +87,32 @@ function ResultCardSkeleton() {
   );
 }
 
-function ResultsGridSkeleton() {
+function RoundPanelSkeleton() {
   return (
-    <div className="columns-1 lg:columns-2 gap-5 space-y-5">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <ResultCardSkeleton key={i} />
+    <div className="rounded-2xl border border-[#E7E5E4] bg-white overflow-hidden">
+      <div className="flex items-center justify-between px-6 py-5">
+        <div className="flex items-center gap-4">
+          <Skeleton className="h-10 w-10 rounded-xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-48 rounded" />
+            <Skeleton className="h-3 w-32 rounded" />
+          </div>
+        </div>
+        <div className="flex items-center gap-6">
+          <Skeleton className="h-8 w-20 rounded" />
+          <Skeleton className="h-8 w-20 rounded" />
+          <Skeleton className="h-5 w-5 rounded" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ResultsListSkeleton() {
+  return (
+    <div className="space-y-4">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <RoundPanelSkeleton key={i} />
       ))}
     </div>
   );
@@ -119,7 +128,17 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-// ── Individual result card (needs hook for user vote) ────────────────────────
+function formatDateTime(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+// ── Individual result card ───────────────────────────────────────────────────
 
 function ResultCard({
   round,
@@ -144,7 +163,6 @@ function ResultCard({
   }
 
   const isWin = vote?.is_correct === true;
-  const isLoss = vote?.is_correct === false;
   const payout = vote?.payout_received ?? 0;
   const net = vote ? (isWin ? payout - vote.credits_staked : -vote.credits_staked) : 0;
   const returnMultiple = vote && isWin && vote.credits_staked > 0
@@ -158,9 +176,7 @@ function ResultCard({
   const credibleRatio = totalPool > 0 ? round.credible_credits / totalPool : 0.5;
   const notCredibleRatio = 1 - credibleRatio;
 
-  // Gradient: winning side color fades from strong to transparent across the card
-  // The gradient stop position reflects the vote split
-  const winColor = isCredibleResult ? "13, 148, 136" : "194, 114, 74"; // teal or terracotta
+  const winColor = isCredibleResult ? "13, 148, 136" : "194, 114, 74";
   const loseColor = isCredibleResult ? "194, 114, 74" : "13, 148, 136";
   const winRatio = isCredibleResult ? credibleRatio : notCredibleRatio;
 
@@ -168,7 +184,6 @@ function ResultCard({
     background: `linear-gradient(135deg, rgba(${winColor}, 0.08) 0%, rgba(${winColor}, 0.04) ${Math.round(winRatio * 70)}%, rgba(${loseColor}, 0.02) ${Math.round(winRatio * 70 + 20)}%, rgba(255,255,255,1) 100%)`,
   };
 
-  // Thin accent bar color on the left edge
   const accentColor = isCredibleResult ? "bg-[#0D9488]" : "bg-[#C2724A]";
 
   if (isLoading) {
@@ -179,7 +194,7 @@ function ResultCard({
     <div
       onClick={onClick}
       className={cn(
-        "relative rounded-2xl border shadow-[0_1px_4px_rgba(41,37,36,0.04)] overflow-hidden break-inside-avoid cursor-pointer transition-shadow hover:shadow-[0_4px_16px_rgba(41,37,36,0.1)]",
+        "relative rounded-2xl border shadow-[0_1px_4px_rgba(41,37,36,0.04)] overflow-hidden cursor-pointer transition-shadow hover:shadow-[0_4px_16px_rgba(41,37,36,0.1)]",
         isCredibleResult ? "border-[#0D9488]/20" : "border-[#C2724A]/20"
       )}
       style={gradientStyle}
@@ -351,6 +366,129 @@ function ResultCard({
   );
 }
 
+// ── Staking round expansion panel ────────────────────────────────────────────
+
+interface RoundGroup {
+  key: string;
+  closesAt: string;
+  rounds: Round[];
+  totalStaked: number;
+  articleCount: number;
+  credibleCount: number;
+}
+
+function RoundPanel({
+  group,
+  articleMap,
+  sourceMap,
+  filter,
+  onSelectRound,
+}: {
+  group: RoundGroup;
+  articleMap: Map<string, Article>;
+  sourceMap: Map<string, any>;
+  filter: FilterTab;
+  onSelectRound: (round: Round) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  const crediblePct = group.articleCount > 0
+    ? Math.round((group.credibleCount / group.articleCount) * 100)
+    : 0;
+
+  // Sort articles by total_credits_staked descending
+  const sortedRounds = useMemo(
+    () =>
+      [...group.rounds].sort((a, b) => {
+        const votesA = Number((a as Round & { total_votes?: number }).total_votes ?? 0);
+        const votesB = Number((b as Round & { total_votes?: number }).total_votes ?? 0);
+        if (votesA !== votesB) return votesB - votesA;
+        return b.total_credits_staked - a.total_credits_staked;
+      }),
+    [group.rounds]
+  );
+
+  return (
+    <div className="rounded-2xl border border-[#E7E5E4] bg-white overflow-hidden shadow-[0_1px_4px_rgba(41,37,36,0.04)]">
+      {/* Panel header — always visible */}
+      <button
+        onClick={() => setExpanded((prev) => !prev)}
+        className="w-full flex items-center gap-4 px-6 py-4 text-left hover:bg-[#FAFAF9]/60 transition-colors"
+      >
+        {/* Round icon */}
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C2724A]/10 to-[#B8935A]/10 border border-[#C2724A]/10">
+          <Trophy className="h-5 w-5 text-[#C2724A]" />
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-[#292524] truncate">
+              Staking Window
+            </h3>
+            <span className="shrink-0 px-2 py-0.5 rounded-md bg-[#F5F5F4] border border-[#E7E5E4] font-credit text-[10px] font-semibold text-[#78716C]">
+              {group.articleCount} {group.articleCount === 1 ? "article" : "articles"}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#A8A29E] mt-0.5">
+            Closed {formatDateTime(group.closesAt)}
+          </p>
+        </div>
+
+        {/* Summary stats */}
+        <div className="hidden sm:flex items-center gap-5 shrink-0">
+          <div className="text-center">
+            <p className="font-credit text-sm font-bold text-[#292524]">
+              {formatCredits(group.totalStaked)}
+            </p>
+            <p className="font-credit text-[9px] text-[#A8A29E] uppercase tracking-wide">
+              Staked
+            </p>
+          </div>
+          <div className="h-6 w-px bg-[#E7E5E4]" />
+          <div className="text-center">
+            <p className="font-credit text-sm font-bold text-[#0D9488]">
+              {crediblePct}%
+            </p>
+            <p className="font-credit text-[9px] text-[#A8A29E] uppercase tracking-wide">
+              Credible
+            </p>
+          </div>
+        </div>
+
+        {/* Chevron */}
+        <ChevronDown
+          className={cn(
+            "h-5 w-5 shrink-0 text-[#A8A29E] transition-transform duration-200",
+            expanded && "rotate-180"
+          )}
+        />
+      </button>
+
+      {/* Expanded content — article cards */}
+      {expanded && (
+        <div className="border-t border-[#E7E5E4] bg-[#FAFAF9]/40 px-5 py-5 space-y-4">
+          {sortedRounds.map((round) => {
+            const article = articleMap.get(round.article_id);
+            if (!article) return null;
+            const source = sourceMap.get(article.source_id) ?? null;
+            return (
+              <ResultCard
+                key={round.round_id}
+                round={round}
+                article={article}
+                source={source}
+                filter={filter}
+                onClick={() => onSelectRound(round)}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Stats banner ─────────────────────────────────────────────────────────────
 
 function StatsBanner({ rounds }: { rounds: Round[] }) {
@@ -360,8 +498,6 @@ function StatsBanner({ rounds }: { rounds: Round[] }) {
     totalResolved > 0 ? Math.round((credibleWins / totalResolved) * 100) : 0;
 
   const totalPool = rounds.reduce((s, r) => s + r.total_credits_staked, 0);
-  const avgPool = totalResolved > 0 ? totalPool / totalResolved : 0;
-  // Rough avg winning payout multiplier
   const avgPayout =
     totalResolved > 0
       ? (
@@ -419,7 +555,6 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 ];
 
 export default function ResultsPage() {
-  const { user } = useUser();
   const [filter, setFilter] = useState<FilterTab>("all");
   const [selectedRound, setSelectedRound] = useState<Round | null>(null);
   const { data: settledRounds = [], isLoading: loadingRounds } = useSettledRounds();
@@ -437,6 +572,40 @@ export default function ResultsPage() {
     [sources]
   );
 
+  // Group rounds by closes_at (same close time = same staking window batch)
+  const roundGroups = useMemo(() => {
+    const groups = new Map<string, Round[]>();
+    for (const round of settledRounds) {
+      // Normalize to minute precision to group batch-created rounds
+      const d = new Date(round.closes_at);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.push(round);
+      } else {
+        groups.set(key, [round]);
+      }
+    }
+
+    const result: RoundGroup[] = [];
+    for (const [key, rounds] of groups) {
+      const totalStaked = rounds.reduce((s, r) => s + r.total_credits_staked, 0);
+      const credibleCount = rounds.filter((r) => r.result === "credible").length;
+      result.push({
+        key,
+        closesAt: rounds[0].closes_at,
+        rounds,
+        totalStaked,
+        articleCount: rounds.length,
+        credibleCount,
+      });
+    }
+
+    // Sort groups newest first
+    result.sort((a, b) => new Date(b.closesAt).getTime() - new Date(a.closesAt).getTime());
+    return result;
+  }, [settledRounds]);
+
   const selectedArticle = selectedRound
     ? articleMap.get(selectedRound.article_id) ?? null
     : null;
@@ -447,7 +616,7 @@ export default function ResultsPage() {
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
       {/* Stats banner */}
-      <div className="mx-auto max-w-7xl px-6 pt-6 lg:px-10">
+      <div className="mx-auto max-w-4xl px-6 pt-6 lg:px-10">
         {isPageLoading ? (
           <StatsBannerSkeleton />
         ) : (
@@ -456,7 +625,7 @@ export default function ResultsPage() {
       </div>
 
       {/* Filter pills + date selector */}
-      <div className="mx-auto max-w-7xl px-6 lg:px-10">
+      <div className="mx-auto max-w-4xl px-6 lg:px-10">
         {isPageLoading ? (
           <FilterPillsSkeleton />
         ) : (
@@ -485,11 +654,11 @@ export default function ResultsPage() {
         )}
       </div>
 
-      {/* Results grid */}
-      <div className="mx-auto max-w-7xl px-6 pb-24 lg:px-10">
+      {/* Round expansion panels — single column */}
+      <div className="mx-auto max-w-4xl px-6 pb-24 lg:px-10">
         {isPageLoading ? (
-          <ResultsGridSkeleton />
-        ) : settledRounds.length === 0 ? (
+          <ResultsListSkeleton />
+        ) : roundGroups.length === 0 ? (
           <div className="py-20 text-center">
             <p className="text-sm font-medium text-[#78716C]">
               No settled rounds yet
@@ -499,22 +668,17 @@ export default function ResultsPage() {
             </p>
           </div>
         ) : (
-          <div className="columns-1 lg:columns-2 gap-5 space-y-5">
-            {settledRounds.map((round) => {
-              const article = articleMap.get(round.article_id);
-              if (!article) return null;
-              const source = sourceMap.get(article.source_id) ?? null;
-              return (
-                <ResultCard
-                  key={round.round_id}
-                  round={round}
-                  article={article}
-                  source={source}
-                  filter={filter}
-                  onClick={() => setSelectedRound(round)}
-                />
-              );
-            })}
+          <div className="space-y-4">
+            {roundGroups.map((group) => (
+              <RoundPanel
+                key={group.key}
+                group={group}
+                articleMap={articleMap}
+                sourceMap={sourceMap}
+                filter={filter}
+                onSelectRound={setSelectedRound}
+              />
+            ))}
           </div>
         )}
       </div>

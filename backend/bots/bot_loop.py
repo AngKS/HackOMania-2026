@@ -8,9 +8,28 @@ import random
 from datetime import datetime, timezone
 from uuid import UUID
 
+from .. import clickhouse
 from ..services import vote_service
 from ..services.article_service import get_article_by_id
 from .bot_service import BotUser, ensure_bot_users, execute_bot_reply, execute_bot_vote
+
+
+def _run_bot_vote_in_thread(bot, round_id, article):
+    """Create a dedicated ClickHouse client for this thread, run the vote, then close it."""
+    client = clickhouse.get_clickhouse_client()
+    try:
+        return execute_bot_vote(client, bot, round_id, article)
+    finally:
+        client.close()
+
+
+def _run_bot_reply_in_thread(bot, article_id, round_id):
+    """Create a dedicated ClickHouse client for this thread, run the reply, then close it."""
+    client = clickhouse.get_clickhouse_client()
+    try:
+        return execute_bot_reply(client, bot, article_id, round_id)
+    finally:
+        client.close()
 
 logger = logging.getLogger("truthstake.bots.loop")
 
@@ -105,9 +124,9 @@ async def _delayed_vote(client, bot: BotUser, round_id: UUID, article, delay: fl
     print(f"[BOT VOTE] 🎯 {bot.profile.name} executing vote on round {str(round_id)[:8]}…")
     loop = asyncio.get_event_loop()
 
-    # Vote + post top-level comment
+    # Vote + post top-level comment (dedicated CH client per thread)
     try:
-        await loop.run_in_executor(None, execute_bot_vote, client, bot, round_id, article)
+        await loop.run_in_executor(None, _run_bot_vote_in_thread, bot, round_id, article)
         print(f"[BOT VOTE] ✅ {bot.profile.name} finished voting on round {str(round_id)[:8]}…")
     except Exception as exc:
         print(f"[BOT VOTE] ❌ {bot.profile.name} vote failed: {exc}")
@@ -123,7 +142,7 @@ async def _delayed_vote(client, bot: BotUser, round_id: UUID, article, delay: fl
     await asyncio.sleep(reply_delay_1)
 
     try:
-        await loop.run_in_executor(None, execute_bot_reply, client, bot, article.article_id, round_id)
+        await loop.run_in_executor(None, _run_bot_reply_in_thread, bot, article.article_id, round_id)
     except Exception:
         logger.debug("Bot reply phase 1 failed for %s", bot.profile.name, exc_info=True)
 
@@ -134,7 +153,7 @@ async def _delayed_vote(client, bot: BotUser, round_id: UUID, article, delay: fl
         await asyncio.sleep(reply_delay_2)
 
         try:
-            await loop.run_in_executor(None, execute_bot_reply, client, bot, article.article_id, round_id)
+            await loop.run_in_executor(None, _run_bot_reply_in_thread, bot, article.article_id, round_id)
         except Exception:
             logger.debug("Bot reply phase 2 failed for %s", bot.profile.name, exc_info=True)
 

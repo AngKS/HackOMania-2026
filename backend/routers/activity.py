@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import asyncio
-
 from fastapi import APIRouter, Request
 from sse_starlette.sse import EventSourceResponse
 
+from .. import clickhouse
 from ..services import activity_service
 
 router = APIRouter(tags=["activity"])
@@ -20,12 +19,16 @@ async def get_online_count(request: Request):
 @router.get("/activity/stream")
 async def stream_activity(request: Request):
     """Stream global activity (votes and comments) via Server-Sent Events."""
-    client = request.app.state.ch_client
+    # Dedicated client per SSE connection to avoid concurrent session errors
+    dedicated_client = clickhouse.get_clickhouse_client()
 
     async def event_generator():
-        async for event in activity_service.stream_global_activity(client):
-            if await request.is_disconnected():
-                break
-            yield event
+        try:
+            async for event in activity_service.stream_global_activity(dedicated_client):
+                if await request.is_disconnected():
+                    break
+                yield event
+        finally:
+            dedicated_client.close()
 
     return EventSourceResponse(event_generator(), ping=15)

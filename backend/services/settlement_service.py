@@ -192,11 +192,10 @@ def _update_source_stats(client: Client, source_id: UUID) -> None:
     result = client.query(
         "SELECT "
         "  count() AS total, "
-        "  countIf(result = if(s.is_credible = 1, 'credible', 'not_credible')) AS correct "
-        "FROM rounds FINAL AS r "
-        "INNER JOIN articles FINAL AS a ON r.article_id = a.article_id "
-        "INNER JOIN sources FINAL AS s ON a.source_id = s.source_id "
-        "WHERE a.source_id = {id:UUID} AND r.status = 'settled'",
+        "  countIf(r.result = if(s.is_credible = 1, 'credible', 'not_credible')) AS correct "
+        "FROM (SELECT round_id, article_id, result, status FROM rounds FINAL WHERE status = 'settled') AS r "
+        "INNER JOIN (SELECT article_id, source_id FROM articles FINAL) AS a ON r.article_id = a.article_id "
+        "INNER JOIN (SELECT source_id, is_credible FROM sources FINAL WHERE source_id = {id:UUID}) AS s ON a.source_id = s.source_id",
         parameters={"id": str(source_id)},
     )
     if not result.result_rows:
