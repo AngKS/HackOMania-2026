@@ -8,13 +8,25 @@ import {
   Lock,
   ChevronDown,
   Trophy,
+  Search,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { useSettledRounds, useArticles, useSources, useUserVote } from "@/lib/queries";
-import type { Round, Article } from "@/lib/schemas";
+import { Input } from "@/components/ui/input";
+import {
+  getTopicLabel,
+  type Round,
+  type Article,
+  type Source,
+  type Topic,
+} from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { ResultDetailDialog } from "@/components/result-detail-dialog";
 
 type FilterTab = "all" | "won" | "lost" | "no_vote";
+type SortOrder = "newest" | "oldest";
+type SourceWithCredibility = Source & { community_credibility_pct?: number | null };
 
 // ── Skeleton primitives ─────────────────────────────────────────────────────
 
@@ -41,13 +53,19 @@ function StatsBannerSkeleton() {
 
 function FilterPillsSkeleton() {
   return (
-    <div className="flex items-center justify-between py-5">
-      <div className="flex gap-2">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-9 w-24 rounded-full" />
-        ))}
+    <div className="py-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex gap-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-9 w-24 rounded-full" />
+          ))}
+        </div>
+        <Skeleton className="h-9 w-32 rounded-lg" />
       </div>
-      <Skeleton className="h-9 w-32 rounded-lg" />
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <Skeleton className="h-11 flex-1 rounded-xl" />
+        <Skeleton className="h-11 w-full rounded-xl sm:w-40" />
+      </div>
     </div>
   );
 }
@@ -149,7 +167,7 @@ function ResultCard({
 }: {
   round: Round;
   article: Article;
-  source: any;
+  source: SourceWithCredibility | null;
   filter: FilterTab;
   onClick: () => void;
 }) {
@@ -386,7 +404,7 @@ function RoundPanel({
 }: {
   group: RoundGroup;
   articleMap: Map<string, Article>;
-  sourceMap: Map<string, any>;
+  sourceMap: Map<string, SourceWithCredibility>;
   filter: FilterTab;
   onSelectRound: (round: Round) => void;
 }) {
@@ -396,7 +414,7 @@ function RoundPanel({
     ? Math.round((group.credibleCount / group.articleCount) * 100)
     : 0;
 
-  // Sort articles by total_credits_staked descending
+  // Sort by vote count when available, then by total staked credits.
   const sortedRounds = useMemo(
     () =>
       [...group.rounds].sort((a, b) => {
@@ -497,7 +515,6 @@ function StatsBanner({ rounds }: { rounds: Round[] }) {
   const crediblePct =
     totalResolved > 0 ? Math.round((credibleWins / totalResolved) * 100) : 0;
 
-  const totalPool = rounds.reduce((s, r) => s + r.total_credits_staked, 0);
   const avgPayout =
     totalResolved > 0
       ? (
@@ -556,6 +573,10 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 
 export default function ResultsPage() {
   const [filter, setFilter] = useState<FilterTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [selectedTopic, setSelectedTopic] = useState<Topic | "all">("all");
+  const [showControls, setShowControls] = useState(false);
   const [selectedRound, setSelectedRound] = useState<Round | null>(null);
   const { data: settledRounds = [], isLoading: loadingRounds } = useSettledRounds();
   const { data: articles = [], isLoading: loadingArticles } = useArticles();
@@ -568,7 +589,13 @@ export default function ResultsPage() {
     [articles]
   );
   const sourceMap = useMemo(
-    () => new Map(sources.map((s: any) => [s.source_id, s])),
+    () =>
+      new Map(
+        sources.map((source) => [
+          source.source_id,
+          source as SourceWithCredibility,
+        ])
+      ),
     [sources]
   );
 
@@ -606,6 +633,82 @@ export default function ResultsPage() {
     return result;
   }, [settledRounds]);
 
+  const availableTopics = useMemo(() => {
+    const topics = new Set<Topic>();
+    for (const round of settledRounds) {
+      const article = articleMap.get(round.article_id);
+      if (article) {
+        topics.add(article.topic);
+      }
+    }
+    return Array.from(topics).sort((a, b) =>
+      getTopicLabel(a).localeCompare(getTopicLabel(b))
+    );
+  }, [articleMap, settledRounds]);
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
+  const visibleRoundGroups = useMemo(() => {
+    const filteredGroups = roundGroups
+      .map((group) => {
+        const rounds = group.rounds.filter((round) => {
+          const article = articleMap.get(round.article_id);
+          if (!article) return false;
+
+          if (selectedTopic !== "all" && article.topic !== selectedTopic) {
+            return false;
+          }
+
+          if (!normalizedSearch) {
+            return true;
+          }
+
+          const source = sourceMap.get(article.source_id);
+          const searchFields = [
+            article.headline,
+            article.topic,
+            getTopicLabel(article.topic),
+            source?.name,
+            source?.domain,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+
+          return searchFields.includes(normalizedSearch);
+        });
+
+        if (rounds.length === 0) {
+          return null;
+        }
+
+        const totalStaked = rounds.reduce((sum, round) => sum + round.total_credits_staked, 0);
+        const credibleCount = rounds.filter((round) => round.result === "credible").length;
+
+        return {
+          ...group,
+          rounds,
+          totalStaked,
+          articleCount: rounds.length,
+          credibleCount,
+        };
+      })
+      .filter((group): group is RoundGroup => group !== null);
+
+    filteredGroups.sort((a, b) => {
+      const timeA = new Date(a.closesAt).getTime();
+      const timeB = new Date(b.closesAt).getTime();
+      return sortOrder === "newest" ? timeB - timeA : timeA - timeB;
+    });
+
+    return filteredGroups;
+  }, [articleMap, normalizedSearch, roundGroups, selectedTopic, sortOrder, sourceMap]);
+
+  const activeControlCount =
+    (selectedTopic !== "all" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0);
+  const hasSearchOrTopicFilter =
+    normalizedSearch.length > 0 || selectedTopic !== "all";
+
   const selectedArticle = selectedRound
     ? articleMap.get(selectedRound.article_id) ?? null
     : null;
@@ -616,7 +719,7 @@ export default function ResultsPage() {
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
       {/* Stats banner */}
-      <div className="mx-auto max-w-4xl px-6 pt-6 lg:px-10">
+      <div className="mx-auto w-full max-w-7xl px-6 pt-6 lg:px-10">
         {isPageLoading ? (
           <StatsBannerSkeleton />
         ) : (
@@ -625,51 +728,193 @@ export default function ResultsPage() {
       </div>
 
       {/* Filter pills + date selector */}
-      <div className="mx-auto max-w-4xl px-6 lg:px-10">
+      <div className="mx-auto w-full max-w-7xl px-6 lg:px-10">
         {isPageLoading ? (
           <FilterPillsSkeleton />
         ) : (
-          <div className="flex items-center justify-between py-5">
-            <div className="flex gap-2">
-              {FILTER_TABS.map(({ key, label }) => (
+          <div className="py-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex gap-2 overflow-x-auto">
+                {FILTER_TABS.map(({ key, label }) => (
+                  <button
+                    key={key}
+                    onClick={() => setFilter(key)}
+                    className={cn(
+                      "px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap",
+                      filter === key
+                        ? "bg-[#292524] text-white font-semibold"
+                        : "bg-white text-[#78716C] border border-[#E7E5E4] hover:bg-[#F5F5F4]"
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E7E5E4] bg-white text-xs font-medium text-[#292524] hover:bg-[#FAFAF9] transition-colors">
+                <Calendar className="h-3.5 w-3.5 text-[#78716C]" />
+                Last 30 days
+              </button>
+            </div>
+
+            <div className="relative mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A8A29E]" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search results by headline, source, or topic"
+                  className="h-11 rounded-xl border-[#E7E5E4] bg-white pl-10 pr-10 text-sm text-[#292524] placeholder:text-[#A8A29E] focus-visible:border-[#C2724A] focus-visible:ring-[#C2724A]/20"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A8A29E] transition-colors hover:text-[#292524]"
+                    aria-label="Clear search"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="relative sm:w-auto">
                 <button
-                  key={key}
-                  onClick={() => setFilter(key)}
+                  type="button"
+                  onClick={() => setShowControls((current) => !current)}
                   className={cn(
-                    "px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap",
-                    filter === key
-                      ? "bg-[#292524] text-white font-semibold"
-                      : "bg-white text-[#78716C] border border-[#E7E5E4] hover:bg-[#F5F5F4]"
+                    "flex h-11 w-full items-center justify-center gap-2 rounded-xl border bg-white px-4 text-sm font-medium transition-colors sm:min-w-44",
+                    showControls || activeControlCount > 0
+                      ? "border-[#C2724A]/30 text-[#292524]"
+                      : "border-[#E7E5E4] text-[#78716C] hover:bg-[#FAFAF9]"
                   )}
                 >
-                  {label}
+                  <SlidersHorizontal className="h-4 w-4" />
+                  Sort & Filter
+                  {activeControlCount > 0 && (
+                    <span className="rounded-full bg-[#C2724A]/10 px-2 py-0.5 text-xs font-semibold text-[#C2724A]">
+                      {activeControlCount}
+                    </span>
+                  )}
                 </button>
-              ))}
+
+                {showControls && (
+                  <div className="right-0 top-[calc(100%+0.75rem)] z-10 rounded-2xl border border-[#E7E5E4] bg-white p-4 shadow-[0_10px_30px_rgba(41,37,36,0.08)] sm:absolute sm:w-[360px]">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A8A29E]">
+                        Sort
+                      </p>
+                      {(selectedTopic !== "all" || sortOrder !== "newest") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTopic("all");
+                            setSortOrder("newest");
+                          }}
+                          className="text-xs font-medium text-[#C2724A] transition-colors hover:text-[#9A5C39]"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      {([
+                        { value: "newest", label: "Newest first" },
+                        { value: "oldest", label: "Oldest first" },
+                      ] as const).map(({ value, label }) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setSortOrder(value)}
+                          className={cn(
+                            "rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors",
+                            sortOrder === value
+                              ? "border-[#292524] bg-[#292524] text-white"
+                              : "border-[#E7E5E4] text-[#78716C] hover:bg-[#FAFAF9]"
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-[#A8A29E]">
+                      Topic
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTopic("all")}
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                          selectedTopic === "all"
+                            ? "border-[#292524] bg-[#292524] text-white"
+                            : "border-[#E7E5E4] text-[#78716C] hover:bg-[#FAFAF9]"
+                        )}
+                      >
+                        All topics
+                      </button>
+                      {availableTopics.map((topic) => (
+                        <button
+                          key={topic}
+                          type="button"
+                          onClick={() => setSelectedTopic(topic)}
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                            selectedTopic === topic
+                              ? "border-[#C2724A] bg-[#C2724A] text-white"
+                              : "border-[#E7E5E4] text-[#78716C] hover:bg-[#FAFAF9]"
+                          )}
+                        >
+                          {getTopicLabel(topic)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-            <button className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E7E5E4] bg-white text-xs font-medium text-[#292524] hover:bg-[#FAFAF9] transition-colors">
-              <Calendar className="h-3.5 w-3.5 text-[#78716C]" />
-              Last 30 days
-            </button>
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[#A8A29E]">
+              <span>
+                Showing {visibleRoundGroups.length} staking window
+                {visibleRoundGroups.length === 1 ? "" : "s"}
+              </span>
+              <span className="hidden sm:inline text-[#D6D3D1]">•</span>
+              <span>
+                Sorted by {sortOrder === "newest" ? "latest" : "oldest"} first
+              </span>
+              {selectedTopic !== "all" && (
+                <>
+                  <span className="hidden sm:inline text-[#D6D3D1]">•</span>
+                  <span>Topic: {getTopicLabel(selectedTopic)}</span>
+                </>
+              )}
+            </div>
           </div>
         )}
       </div>
 
       {/* Round expansion panels — single column */}
-      <div className="mx-auto max-w-4xl px-6 pb-24 lg:px-10">
+      <div className="mx-auto w-full max-w-7xl px-6 pb-24 lg:px-10">
         {isPageLoading ? (
           <ResultsListSkeleton />
-        ) : roundGroups.length === 0 ? (
+        ) : visibleRoundGroups.length === 0 ? (
           <div className="py-20 text-center">
             <p className="text-sm font-medium text-[#78716C]">
-              No settled rounds yet
+              {settledRounds.length === 0 && !hasSearchOrTopicFilter
+                ? "No settled rounds yet"
+                : "No matching results"}
             </p>
             <p className="text-xs text-[#A8A29E] mt-1">
-              Results will appear here once rounds are settled
+              {settledRounds.length === 0 && !hasSearchOrTopicFilter
+                ? "Results will appear here once rounds are settled"
+                : "Try clearing your search or changing the topic filter"}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {roundGroups.map((group) => (
+            {visibleRoundGroups.map((group) => (
               <RoundPanel
                 key={group.key}
                 group={group}

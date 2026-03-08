@@ -20,6 +20,10 @@ class BotProfile:
     comment_susceptibility: float = 0.5  # 0.0 = ignores comments, 1.0 = heavily swayed
 
 
+def profile_key(profile: BotProfile) -> str:
+    return profile.email.split("@", 1)[0].replace(".", "_")
+
+
 BOT_PROFILES: list[BotProfile] = [
     # ── Conservative analysts (3) — good at detecting misinfo, cautious ──
     BotProfile(
@@ -243,3 +247,6 @@ BOT_PROFILES: list[BotProfile] = [
         comment_susceptibility=0.45,
     ),
 ]
+
+BOT_PROFILES_BY_EMAIL = {profile.email: profile for profile in BOT_PROFILES}
+BOT_PROFILES_BY_KEY = {profile_key(profile): profile for profile in BOT_PROFILES}

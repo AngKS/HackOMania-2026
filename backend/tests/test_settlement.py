@@ -23,7 +23,7 @@ class TestSettleRound:
     def _setup_settlement(
         self,
         mock_ch_client,
-        round_status="open",
+        round_status="closed",
         source_is_credible=True,
         votes=None,
         total_staked=100,
@@ -39,6 +39,14 @@ class TestSettleRound:
                     vote_choice="not_credible", credits_staked=40,
                 ),
             ]
+
+        odds_rows: list[list[object]] = []
+        credible_votes = [vote for vote in votes if vote[4] == "credible"]
+        not_credible_votes = [vote for vote in votes if vote[4] == "not_credible"]
+        if credible_votes:
+            odds_rows.append(["credible", len(credible_votes), sum(int(v[5]) for v in credible_votes)])
+        if not_credible_votes:
+            odds_rows.append(["not_credible", len(not_credible_votes), sum(int(v[5]) for v in not_credible_votes)])
 
         responses = [
             # 1. Fetch round
@@ -65,6 +73,11 @@ class TestSettleRound:
             MockQueryResult(
                 column_names=VOTE_COLUMNS,
                 result_rows=votes,
+            ),
+            # 5. Fetch authoritative vote totals
+            MockQueryResult(
+                column_names=["vote_choice", "count()", "sum(credits_staked)"],
+                result_rows=odds_rows,
             ),
         ]
 
@@ -138,11 +151,15 @@ class TestPayoutCalculation:
 
         responses = [
             MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[
-                make_round_row(total_staked=200, credible_credits=100, not_credible_credits=100),
+                make_round_row(status="closed", total_staked=200, credible_credits=100, not_credible_credits=100),
             ]),
             MockQueryResult(column_names=["source_id"], result_rows=[[SOURCE_ID]]),
             MockQueryResult(column_names=["is_credible"], result_rows=[[True]]),
             MockQueryResult(column_names=VOTE_COLUMNS, result_rows=votes),
+            MockQueryResult(
+                column_names=["vote_choice", "count()", "sum(credits_staked)"],
+                result_rows=[["credible", 2, 100], ["not_credible", 1, 100]],
+            ),
         ]
         # _credit_user for each vote
         for v in votes:
@@ -170,11 +187,15 @@ class TestPayoutCalculation:
 
         responses = [
             MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[
-                make_round_row(total_staked=100, credible_credits=100, not_credible_credits=0),
+                make_round_row(status="closed", total_staked=100, credible_credits=100, not_credible_credits=0),
             ]),
             MockQueryResult(column_names=["source_id"], result_rows=[[SOURCE_ID]]),
             MockQueryResult(column_names=["is_credible"], result_rows=[[True]]),
             MockQueryResult(column_names=VOTE_COLUMNS, result_rows=votes),
+            MockQueryResult(
+                column_names=["vote_choice", "count()", "sum(credits_staked)"],
+                result_rows=[["credible", 2, 100]],
+            ),
         ]
         for v in votes:
             responses.append(MockQueryResult(
@@ -200,11 +221,15 @@ class TestPayoutCalculation:
 
         responses = [
             MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[
-                make_round_row(total_staked=100, credible_credits=0, not_credible_credits=100),
+                make_round_row(status="closed", total_staked=100, credible_credits=0, not_credible_credits=100),
             ]),
             MockQueryResult(column_names=["source_id"], result_rows=[[SOURCE_ID]]),
             MockQueryResult(column_names=["is_credible"], result_rows=[[True]]),  # source is credible
             MockQueryResult(column_names=VOTE_COLUMNS, result_rows=votes),
+            MockQueryResult(
+                column_names=["vote_choice", "count()", "sum(credits_staked)"],
+                result_rows=[["not_credible", 2, 100]],
+            ),
         ]
         for v in votes:
             responses.append(MockQueryResult(
@@ -224,11 +249,12 @@ class TestPayoutCalculation:
         """A round with no votes can still be settled."""
         responses = [
             MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[
-                make_round_row(total_staked=0, credible_credits=0, not_credible_credits=0),
+                make_round_row(status="closed", total_staked=0, credible_credits=0, not_credible_credits=0),
             ]),
             MockQueryResult(column_names=["source_id"], result_rows=[[SOURCE_ID]]),
             MockQueryResult(column_names=["is_credible"], result_rows=[[True]]),
             MockQueryResult(column_names=VOTE_COLUMNS, result_rows=[]),
+            MockQueryResult(column_names=["vote_choice", "count()", "sum(credits_staked)"], result_rows=[]),
         ]
         responses.append(MockQueryResult(column_names=["total", "correct"], result_rows=[[1, 1]]))
         responses.append(MockQueryResult(column_names=SOURCE_COLUMNS, result_rows=[make_source_row()]))
@@ -252,6 +278,10 @@ class TestPayoutCalculation:
             MockQueryResult(column_names=["source_id"], result_rows=[[SOURCE_ID]]),
             MockQueryResult(column_names=["is_credible"], result_rows=[[True]]),
             MockQueryResult(column_names=VOTE_COLUMNS, result_rows=votes),
+            MockQueryResult(
+                column_names=["vote_choice", "count()", "sum(credits_staked)"],
+                result_rows=[["credible", 1, 50]],
+            ),
         ]
         for v in votes:
             responses.append(MockQueryResult(
@@ -267,7 +297,7 @@ class TestPayoutCalculation:
 
     def test_article_not_found_raises(self, mock_ch_client):
         mock_ch_client.query.side_effect = [
-            MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[make_round_row()]),
+            MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[make_round_row(status="closed")]),
             MockQueryResult(),  # article not found
         ]
         with pytest.raises(ValueError, match="Article not found"):
@@ -275,7 +305,7 @@ class TestPayoutCalculation:
 
     def test_source_not_found_raises(self, mock_ch_client):
         mock_ch_client.query.side_effect = [
-            MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[make_round_row()]),
+            MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[make_round_row(status="closed")]),
             MockQueryResult(column_names=["source_id"], result_rows=[[SOURCE_ID]]),
             MockQueryResult(),  # source not found
         ]

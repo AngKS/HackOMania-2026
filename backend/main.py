@@ -17,7 +17,7 @@ logger = logging.getLogger("truthstake")
 _tracer = get_tracer(__name__)
 
 ROUND_INTERVAL_SECONDS = int(os.getenv("ROUND_INTERVAL_SECONDS", "10"))
-MAX_CONCURRENT_ROUNDS = int(os.getenv("MAX_CONCURRENT_ROUNDS", "3"))
+MAX_CONCURRENT_ROUNDS = int(os.getenv("MAX_CONCURRENT_ROUNDS", "30"))
 
 
 async def _auto_close_and_settle(app: FastAPI):
@@ -86,8 +86,8 @@ async def _auto_create_rounds(app: FastAPI):
     """Background task: keep rounds running continuously.
 
     Every ROUND_INTERVAL_SECONDS, check if we have fewer than MAX_CONCURRENT_ROUNDS
-    open rounds. If so, pick a random article that doesn't have an open round and
-    create a new one.
+    open rounds. If so, pick random articles that don't have open rounds and
+    top the active staking list back up to the configured target.
     """
     await asyncio.sleep(8)  # let startup + bot init finish
     print(f"[ROUND SCHEDULER] Started — creating up to {MAX_CONCURRENT_ROUNDS} concurrent rounds, checking every {ROUND_INTERVAL_SECONDS}s")
@@ -147,6 +147,9 @@ async def lifespan(app: FastAPI):
     try:
         raw_client = clickhouse.get_clickhouse_client()
         clickhouse.setup_clickhouse_tables(raw_client)
+        from .bots.bot_service import backfill_bot_metadata
+
+        backfill_bot_metadata(raw_client)
         app.state.ch_client = raw_client
         logger.info("Connected to ClickHouse — all tables created.")
     except Exception:

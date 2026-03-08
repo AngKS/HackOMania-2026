@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useMemo, useCallback, useEffect } from "react";
+import { Suspense, useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CreditDisplay } from "@/components/shared/credit-display";
@@ -8,7 +8,7 @@ import { CountdownTimer } from "@/components/shared/countdown-timer";
 import { useArticles, useActiveRounds, useSearchArticles } from "@/lib/queries";
 import { TOPIC_LABELS, type Topic } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
-import { Clock, Coins, Globe, Search, X, Radio, TrendingUp } from "lucide-react";
+import { Clock, Coins, Globe, Search, X } from "lucide-react";
 import { useUser } from "@/lib/user-context";
 
 const FIXED_TABS: Topic[] = ["trending", "breaking"];
@@ -37,133 +37,6 @@ function CommunityVoteBar({ crediblePct }: { crediblePct: number }) {
           </span>
         </div>
         <div className="flex items-center justify-center flex-1" />
-      </div>
-    </div>
-  );
-}
-
-function useCountdown(closesAt: string | null) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!closesAt) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [closesAt]);
-  if (!closesAt) return null;
-  const diff = Math.max(0, new Date(closesAt).getTime() - now);
-  const h = Math.floor(diff / 3600000);
-  const m = Math.floor((diff % 3600000) / 60000);
-  const s = Math.floor((diff % 60000) / 1000);
-  return { h, m, s, expired: diff === 0, diff };
-}
-
-function StakingBanner({
-  rounds,
-}: {
-  rounds: { closes_at: string; total_credits_staked: number; credible_credits: number; not_credible_credits: number }[];
-}) {
-  if (rounds.length === 0) return null;
-
-  // Find the soonest-closing round for the primary countdown
-  const sorted = [...rounds].sort(
-    (a, b) => new Date(a.closes_at).getTime() - new Date(b.closes_at).getTime()
-  );
-  const soonest = sorted[0];
-  const time = useCountdown(soonest.closes_at);
-
-  const totalStaked = rounds.reduce((s, r) => s + r.total_credits_staked, 0);
-  const totalCredible = rounds.reduce((s, r) => s + r.credible_credits, 0);
-  const totalNotCredible = rounds.reduce((s, r) => s + r.not_credible_credits, 0);
-
-  if (time?.expired && rounds.length <= 1) return null;
-
-  const urgent = time ? time.diff < 60_000 : false;
-  const warn = time ? time.diff < 300_000 : false;
-
-  return (
-    <div
-      className={cn(
-        "mx-6 mt-3 rounded-xl border px-4 py-3 transition-colors",
-        urgent
-          ? "border-[#DC2626]/40 bg-[#DC2626]/5"
-          : warn
-          ? "border-[#F59E0B]/40 bg-[#F59E0B]/5"
-          : "border-[#0D9488]/30 bg-[#0D9488]/5"
-      )}
-    >
-      {/* Top row: status + countdown */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span
-              className={cn(
-                "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
-                urgent ? "bg-[#DC2626]" : "bg-[#0D9488]"
-              )}
-            />
-            <span
-              className={cn(
-                "relative inline-flex h-2 w-2 rounded-full",
-                urgent ? "bg-[#DC2626]" : "bg-[#0D9488]"
-              )}
-            />
-          </span>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#292524]">
-            {rounds.length === 1 ? "Staking Round Live" : `${rounds.length} Rounds Live`}
-          </span>
-        </div>
-        {time && !time.expired && (
-          <div className="flex items-center gap-1.5">
-            <Clock
-              className={cn(
-                "h-3 w-3",
-                urgent ? "text-[#DC2626]" : warn ? "text-[#F59E0B]" : "text-[#0D9488]"
-              )}
-            />
-            <span
-              className={cn(
-                "font-mono text-sm font-bold tabular-nums",
-                urgent
-                  ? "text-[#DC2626] animate-pulse"
-                  : warn
-                  ? "text-[#F59E0B]"
-                  : "text-[#0D9488]"
-              )}
-            >
-              {String(time.h).padStart(2, "0")}:{String(time.m).padStart(2, "0")}:
-              {String(time.s).padStart(2, "0")}
-            </span>
-            {rounds.length > 1 && (
-              <span className="text-[9px] text-[#A8A29E]">
-                (soonest)
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Bottom row: staking stats */}
-      <div className="mt-2 flex items-center gap-4">
-        <div className="flex items-center gap-1.5">
-          <Coins className="h-3 w-3 text-[#C2724A]" />
-          <span className="text-xs font-bold text-[#292524]">
-            {totalStaked.toLocaleString()}
-          </span>
-          <span className="text-[10px] text-[#A8A29E]">staked</span>
-        </div>
-        <div className="h-3 w-px bg-[#E7E5E4]" />
-        <div className="flex items-center gap-1.5">
-          <TrendingUp className="h-3 w-3 text-[#0D9488]" />
-          <span className="text-[10px] font-semibold text-[#0D9488]">
-            {totalCredible.toLocaleString()} credible
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <TrendingUp className="h-3 w-3 text-[#C2724A] rotate-180" />
-          <span className="text-[10px] font-semibold text-[#C2724A]">
-            {totalNotCredible.toLocaleString()} not
-          </span>
-        </div>
       </div>
     </div>
   );
@@ -247,9 +120,6 @@ function ArticlesContent() {
         </div>
       </header>
 
-      {/* Realtime staking banner */}
-      <StakingBanner rounds={activeRounds} />
-
       {/* Search bar */}
       <div className="px-6 pt-3 pb-2">
         <div className="relative">
@@ -322,7 +192,7 @@ function ArticlesContent() {
                 : 50;
 
             return (
-              <Link key={article.article_id} href={round ? `/vote/${article.article_id}` : `/article/${article.article_id}`}>
+              <Link key={article.article_id} href={`/article/${article.article_id}`}>
                 <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3 hover:bg-[#FAFAF9] transition-colors cursor-pointer">
                   {/* Topic + status */}
                   <div className="flex items-center gap-2">

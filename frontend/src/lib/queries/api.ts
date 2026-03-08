@@ -1,5 +1,14 @@
 import axios from "axios";
-import type { Topic, Round, Article, Comment } from "@/lib/schemas";
+import {
+  CommentSchema,
+  RoundVoteDetailSchema,
+  coerceTopic,
+  type Topic,
+  type Round,
+  type Article,
+  type Comment,
+  type RoundVoteDetail,
+} from "@/lib/schemas";
 import { getToken } from "@/lib/auth";
 import {
   PUBLISHERS,
@@ -7,6 +16,36 @@ import {
   MAP_PUBLISHERS,
   SECTOR_CONFIG,
 } from "@/lib/data/fake";
+
+type RoundEnvelope = {
+  round: Pick<
+    Round,
+    | "round_id"
+    | "article_id"
+    | "opens_at"
+    | "closes_at"
+    | "status"
+    | "result"
+    | "total_credits_staked"
+    | "credible_credits"
+    | "not_credible_credits"
+  >;
+  odds?: {
+    credible_credits?: number;
+    not_credible_credits?: number;
+    total_credits?: number;
+  } | null;
+};
+
+type EnrichedArticleInput = Pick<
+  Article,
+  "article_id" | "headline" | "article_text" | "source_id"
+> & {
+  topic?: string | null;
+  tags?: string[] | null;
+  image_url?: string | null;
+  published_date?: string | null;
+};
 
 // Axios instance pointed at backend
 export const http = axios.create({
@@ -33,11 +72,13 @@ function buildTallies(credible_credits: number, not_credible_credits: number) {
 }
 
 // Convert backend round response (which wraps round + odds) to flat Round shape
-function flattenRound(data: { round: any; odds: any }): Round {
+function flattenRound(data: RoundEnvelope): Round {
   const r = data.round;
   const credible = data.odds?.credible_credits ?? r.credible_credits ?? 0;
   const notCredible =
     data.odds?.not_credible_credits ?? r.not_credible_credits ?? 0;
+  const total =
+    data.odds?.total_credits ?? r.total_credits_staked ?? credible + notCredible;
   return {
     round_id: r.round_id,
     article_id: r.article_id,
@@ -45,7 +86,7 @@ function flattenRound(data: { round: any; odds: any }): Round {
     closes_at: r.closes_at,
     status: r.status,
     result: r.result,
-    total_credits_staked: r.total_credits_staked,
+    total_credits_staked: total,
     credible_credits: credible,
     not_credible_credits: notCredible,
     tallies: buildTallies(credible, notCredible),
@@ -53,10 +94,10 @@ function flattenRound(data: { round: any; odds: any }): Round {
 }
 
 // Enrich article with defaults for fields backend may not send
-function enrichArticle(a: any): Article {
+function enrichArticle(a: EnrichedArticleInput): Article {
   return {
     ...a,
-    topic: a.topic ?? a.tags?.[0] ?? "news",
+    topic: coerceTopic(a.topic ?? a.tags?.[0] ?? "news"),
     image_url: a.image_url ?? null,
     published_date: a.published_date ?? null,
   };
@@ -80,9 +121,9 @@ export const api = {
     id: string
   ): Promise<{
     article: Article;
-    source: any;
-    chain: any[];
-    credibility: any;
+    source: unknown;
+    chain: unknown[];
+    credibility: unknown;
   } | null> =>
     http
       .get(`/articles/${id}`)
@@ -127,7 +168,7 @@ export const api = {
 
   getSettledRounds: (): Promise<Round[]> =>
     http.get("/settlement/history").then((r) =>
-      r.data.map((round: any) => ({
+      r.data.map((round: Round) => ({
         round_id: round.round_id,
         article_id: round.article_id,
         opens_at: round.opens_at,
@@ -167,25 +208,25 @@ export const api = {
       .catch(() => null),
 
   // ── Back-sources ──
-  getArticleBackSources: (articleId: string): Promise<any[]> =>
+  getArticleBackSources: (articleId: string): Promise<unknown[]> =>
     http
       .get(`/articles/${articleId}/backsources`)
       .then((r) => r.data?.backsources ?? r.data ?? [])
       .catch(() => []),
 
   // ── Sources ──
-  getSources: (): Promise<any[]> =>
+  getSources: (): Promise<unknown[]> =>
     http.get("/sources").then((r) => r.data),
-  getSource: (id: string): Promise<any | null> => Promise.resolve(null),
+  getSource: (_id: string): Promise<unknown | null> => Promise.resolve(null),
 
   // ── Comments ──
   getCommentsForArticle: (articleId: string): Promise<Comment[]> =>
     http
       .get(`/articles/${articleId}/comments`)
-      .then((r) => r.data)
+      .then((r) => CommentSchema.array().parse(r.data))
       .catch(() => []),
 
-  getRecentComments: (limit: number): Promise<Comment[]> =>
+  getRecentComments: (_limit: number): Promise<Comment[]> =>
     Promise.resolve([]),
 
   // ── Online count ──
@@ -196,7 +237,7 @@ export const api = {
       .catch(() => ({ online_users: 0, human_users: 0, agent_count: 0 })),
 
   // ── Votes ──
-  getUserVote: (roundId: string, userId?: string): Promise<any | null> =>
+  getUserVote: (roundId: string, userId?: string): Promise<unknown | null> =>
     http
       .get(`/rounds/${roundId}/my-vote`, {
         params: userId ? { user_id: userId } : undefined,
@@ -204,14 +245,13 @@ export const api = {
       .then((r) => r.data)
       .catch(() => null),
 
-  getRoundVotesDetailed: (roundId: string): Promise<any[]> =>
+  getRoundVotesDetailed: (roundId: string): Promise<RoundVoteDetail[]> =>
     http
       .get(`/rounds/${roundId}/votes/detailed`)
-      .then((r) => r.data)
-      .catch(() => []),
+      .then((r) => RoundVoteDetailSchema.array().parse(r.data)),
 
   // ── User ──
-  getCurrentUser: (): Promise<any | null> =>
+  getCurrentUser: (): Promise<unknown | null> =>
     http
       .get("/users/me")
       .then((r) => r.data)
@@ -223,7 +263,7 @@ export const api = {
       .then((r) => r.data)
       .catch(() => []),
 
-  getUserStats: (): Promise<any> =>
+  getUserStats: (): Promise<unknown> =>
     http
       .get("/users/me/stats")
       .then((r) => r.data)

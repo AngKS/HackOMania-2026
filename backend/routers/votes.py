@@ -8,7 +8,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from ..dependencies import get_current_user_id, get_current_user_id_optional
 from ..schemas import CredibilityVote
-from ..services import vote_service
+from ..services import actor_service, vote_service
 
 router = APIRouter(prefix="/rounds", tags=["rounds"])
 
@@ -31,7 +31,7 @@ async def get_active_rounds(request: Request):
     result = []
     for rnd in rounds:
         odds = vote_service.get_round_odds(client, rnd.round_id)
-        result.append({"round": rnd.model_dump(mode="json"), "odds": odds})
+        result.append({"round": vote_service.serialize_round_with_odds(rnd, odds), "odds": odds})
     return result
 
 
@@ -42,7 +42,7 @@ async def get_round_details(round_id: UUID, request: Request):
     if rnd is None:
         raise HTTPException(status_code=404, detail="Round not found")
     odds = vote_service.get_round_odds(client, round_id)
-    return {"round": rnd.model_dump(mode="json"), "odds": odds}
+    return {"round": vote_service.serialize_round_with_odds(rnd, odds), "odds": odds}
 
 
 @router.post("/{round_id}/vote")
@@ -111,11 +111,14 @@ async def list_round_votes_detailed(round_id: UUID, request: Request):
 
     result = client.query(
         "SELECT v.vote_id, v.round_id, v.article_id, v.user_id, "
-        "       u.username, v.vote_choice, v.credits_staked, "
+        f"       {actor_service.actor_select_sql()}, "
+        "       v.vote_choice, v.credits_staked, "
         "       v.payout_received, v.is_correct, v.voted_at "
-        "FROM votes FINAL AS v "
-        "LEFT JOIN users FINAL AS u ON v.user_id = u.user_id "
-        "WHERE v.round_id = {rid:UUID} "
+        "FROM ("
+        "  SELECT vote_id, round_id, article_id, user_id, vote_choice, credits_staked, payout_received, is_correct, voted_at "
+        "  FROM votes FINAL WHERE round_id = {rid:UUID}"
+        ") AS v "
+        f"{actor_service.actor_join_sql('v')} "
         "ORDER BY v.voted_at ASC",
         parameters={"rid": str(round_id)},
     )
@@ -124,20 +127,21 @@ async def list_round_votes_detailed(round_id: UUID, request: Request):
 
     votes = []
     for row in result.result_rows:
-        (vote_id, rid, article_id, user_id, username,
+        (vote_id, rid, article_id, user_id, username, bot_profile_key,
          vote_choice, credits_staked, payout, is_correct, voted_at) = row
-        votes.append({
+        payload = {
             "vote_id": str(vote_id) if isinstance(vote_id, _uuid.UUID) else vote_id,
             "round_id": str(rid) if isinstance(rid, _uuid.UUID) else rid,
             "article_id": str(article_id) if isinstance(article_id, _uuid.UUID) else article_id,
             "user_id": str(user_id) if isinstance(user_id, _uuid.UUID) else user_id,
-            "username": username or "",
             "vote_choice": vote_choice,
             "credits_staked": credits_staked,
             "payout_received": payout,
             "is_correct": is_correct,
             "voted_at": voted_at.isoformat() if isinstance(voted_at, _dt) else str(voted_at),
-        })
+        }
+        payload.update(actor_service.build_actor_summary(username, bot_profile_key))
+        votes.append(payload)
     return votes
 
 

@@ -1,4 +1,5 @@
 from crewai import Agent, Crew, Process, Task
+from urllib.parse import urlparse
 
 from scraper.agents.tools import (
     DomainStructureTool,
@@ -19,6 +20,11 @@ def build_extraction_crew(
 ) -> Crew:
     """Build a CrewAI crew for article extraction and citation detection."""
     active_llm = llms["tier_3"] if llm_route == "tier_3_glm" else llms["tier_2"]
+    crew_name = "article-extraction"
+    if source_url:
+        domain = urlparse(source_url).netloc.strip()
+        if domain:
+            crew_name = f"article-extraction:{domain}"
 
     newspaper_tool = NewspaperArticleTool()
     playwright_tool = PlaywrightScrapeTool()
@@ -85,7 +91,9 @@ def build_extraction_crew(
     )
 
     return Crew(
+        name=crew_name,
         agents=[extractor, detective],
         tasks=[task_extract, task_cite],
         process=Process.sequential,
+        tracing=True,
     )

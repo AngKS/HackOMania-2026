@@ -26,6 +26,7 @@ export const TopicSchema = z.enum([
   "arts",
 ]);
 export type Topic = z.infer<typeof TopicSchema>;
+const TopicWithFallbackSchema = TopicSchema.catch("news");
 
 export const TOPIC_LABELS: Record<Topic, string> = {
   trending: "Trending",
@@ -78,6 +79,14 @@ export const TOPIC_COLORS: Record<Topic, string> = {
   transport: "bg-zinc-500/20 text-zinc-400",
   arts: "bg-rose-400/20 text-rose-300",
 };
+
+export function coerceTopic(value: unknown): Topic {
+  return TopicWithFallbackSchema.parse(value);
+}
+
+export function getTopicLabel(topic: string): string {
+  return TOPIC_LABELS[coerceTopic(topic)];
+}
 
 export const RoundStatusSchema = z.enum(["open", "closed", "settled"]);
 export type RoundStatus = z.infer<typeof RoundStatusSchema>;
@@ -151,6 +160,10 @@ export const CommentSchema = z.object({
   article_id: z.string().uuid(),
   user_id: z.string().uuid(),
   username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+  parent_comment_id: z.string().uuid().nullable().optional(),
   content: z.string(),
   upvotes: z.number(),
   created_at: z.string(),
@@ -169,6 +182,23 @@ export const VoteSchema = z.object({
   voted_at: z.string(),
 });
 export type Vote = z.infer<typeof VoteSchema>;
+
+export const ActorSummarySchema = z.object({
+  user_id: z.string().uuid(),
+  username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+});
+export type ActorSummary = z.infer<typeof ActorSummarySchema>;
+
+export const RoundVoteDetailSchema = VoteSchema.extend({
+  username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+});
+export type RoundVoteDetail = z.infer<typeof RoundVoteDetailSchema>;
 
 export const CreditTransactionSchema = z.object({
   tx_id: z.string().uuid(),
@@ -218,6 +248,9 @@ export const ActivityVoteEventSchema = z.object({
   round_id: z.string(),
   user_id: z.string(),
   username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
   vote_choice: VoteChoiceSchema,
   credits_staked: z.number(),
   voted_at: z.string(),
@@ -230,6 +263,9 @@ export const ActivityCommentEventSchema = z.object({
   article_id: z.string(),
   user_id: z.string(),
   username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
   content: z.string(),
   created_at: z.string(),
 });
