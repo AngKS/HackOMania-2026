@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import gsap from "gsap";
 import {
   AreaChart,
@@ -35,8 +36,10 @@ import {
   Plus,
 } from "lucide-react";
 import {
+  useArticle,
   useArticles,
   useActiveRounds,
+  useRoundForArticle,
   useCurrentUser,
   useCommentsForArticle,
   useSources,
@@ -71,118 +74,58 @@ const RADAR_CONFIGS = [
   { title: "Digital Presence", color: "#EC4899", axes: ["Social Reach", "Domain Auth", "Cross-Refs", "Archive", "Frequency", "Accessibility"] },
 ];
 
-const SOURCE_DATA: SourceInfo[] = [
-  {
-    sourceId: "s1000000-0000-0000-0000-000000000001",
-    name: "The Global Herald",
-    label: "Global\nHerald",
-    domain: "globalherald.com",
-    type: "International News Wire",
-    founded: "1998",
-    articleCount: 1247,
-    isCredible: true,
-    credScore: 82,
-    credChange: "+12%",
-    factChecks: 342,
-    credChart: [
-      { month: "Oct", score: 65 },
-      { month: "Nov", score: 68 },
-      { month: "Dec", score: 72 },
-      { month: "Jan", score: 71 },
-      { month: "Feb", score: 76 },
-      { month: "Mar 1", score: 78 },
-      { month: "Mar 7", score: 82 },
-    ],
-    radarValues: [
-      [88, 82, 78, 85, 80, 76],
-      [85, 80, 78, 82, 75, 70],
-      [90, 75, 68, 85, 82, 88],
-      [72, 80, 78, 85, 65, 75],
-    ],
-    comments: [
-      { id: "sc1", user: "media_watch", content: "Consistent reporting quality over the past year. Their Fed coverage is always well-sourced.", upvotes: 34, daysAgo: 0 },
-      { id: "sc2", user: "fact_checker_pro", content: "Cross-referenced their CPI claims — all figures match official BLS data releases.", upvotes: 28, daysAgo: 0 },
-      { id: "sc3", user: "econ_student", content: "Good attribution to named economists. Much better than unnamed sources.", upvotes: 19, daysAgo: 2 },
-      { id: "sc4", user: "press_critic", content: "Herald has improved significantly since their editorial overhaul in 2024.", upvotes: 15, daysAgo: 5 },
-      { id: "sc5", user: "news_junkie", content: "Reliable but sometimes a bit slow to break stories compared to Reuters.", upvotes: 11, daysAgo: 8 },
-      { id: "sc6", user: "portfolio_mgr", content: "I've tracked their market predictions for 2 years. About 78% accuracy on directional calls.", upvotes: 22, daysAgo: 14 },
-      { id: "sc7", user: "journalism_prof", content: "Solid editorial standards. They retract and correct promptly when errors are found.", upvotes: 9, daysAgo: 21 },
-      { id: "sc8", user: "data_nerd", content: "Their data visualization team is underrated. Charts are always sourced properly.", upvotes: 7, daysAgo: 35 },
-    ],
-  },
-  {
-    sourceId: "s3000000-0000-0000-0000-000000000003",
-    name: "Reuters Insight",
-    label: "Reuters\nInsight",
-    domain: "reutersinsight.com",
-    type: "Financial Analysis",
-    founded: "2019",
-    articleCount: 583,
-    isCredible: true,
-    credScore: 74,
-    credChange: "+5%",
-    factChecks: 128,
-    credChart: [
-      { month: "Oct", score: 58 },
-      { month: "Nov", score: 62 },
-      { month: "Dec", score: 59 },
-      { month: "Jan", score: 65 },
-      { month: "Feb", score: 70 },
-      { month: "Mar 1", score: 72 },
-      { month: "Mar 7", score: 74 },
-    ],
-    radarValues: [
-      [72, 68, 70, 65, 60, 74],
-      [70, 75, 65, 68, 62, 58],
-      [65, 55, 45, 60, 58, 62],
-      [68, 62, 55, 48, 72, 70],
-    ],
-    comments: [
-      { id: "sc9", user: "markets_daily", content: "Decent analysis but sometimes overly bullish. Their rate predictions have been hit-or-miss.", upvotes: 21, daysAgo: 0 },
-      { id: "sc10", user: "quant_trader", content: "Good primary data sourcing. They actually cite the papers they reference.", upvotes: 17, daysAgo: 1 },
-      { id: "sc11", user: "media_ethics", content: "Not actually affiliated with Thomson Reuters despite the name. A bit misleading.", upvotes: 38, daysAgo: 3 },
-      { id: "sc12", user: "fin_analyst", content: "Their macro analysis is solid but sector-specific coverage is thin.", upvotes: 12, daysAgo: 6 },
-      { id: "sc13", user: "news_skeptic", content: "Relatively new outlet. Track record is still being established. Cautiously credible.", upvotes: 9, daysAgo: 15 },
-      { id: "sc14", user: "bond_watcher", content: "Great yield curve analysis in their weekly newsletter.", upvotes: 14, daysAgo: 28 },
-    ],
-  },
-  {
-    sourceId: "s2000000-0000-0000-0000-000000000002",
-    name: "Daily Buzz Wire",
-    label: "Buzz\nWire",
-    domain: "dailybuzzwire.com",
-    type: "Digital Media / Aggregator",
-    founded: "2021",
-    articleCount: 3892,
-    isCredible: false,
-    credScore: 31,
-    credChange: "-8%",
-    factChecks: 47,
-    credChart: [
-      { month: "Oct", score: 45 },
-      { month: "Nov", score: 42 },
-      { month: "Dec", score: 38 },
-      { month: "Jan", score: 35 },
-      { month: "Feb", score: 33 },
-      { month: "Mar 1", score: 29 },
-      { month: "Mar 7", score: 31 },
-    ],
-    radarValues: [
-      [25, 18, 22, 12, 15, 20],
-      [30, 15, 10, 12, 18, 8],
-      [20, 10, 5, 12, 8, 15],
-      [85, 45, 30, 25, 92, 80],
-    ],
-    comments: [
-      { id: "sc15", user: "debunk_king", content: "Known for sensationalized headlines that don't match article content. Classic clickbait.", upvotes: 45, daysAgo: 0 },
-      { id: "sc16", user: "media_literacy", content: "Multiple fact-checks have flagged their health and science coverage as misleading.", upvotes: 38, daysAgo: 1 },
-      { id: "sc17", user: "fact_checker_pro", content: "They republish wire stories but add misleading editorialized headlines.", upvotes: 29, daysAgo: 4 },
-      { id: "sc18", user: "press_critic", content: "Volume over quality. Nearly 4000 articles but most are barely rewritten press releases.", upvotes: 22, daysAgo: 7 },
-      { id: "sc19", user: "ad_watcher", content: "Heavy ad load and sponsored content that's barely distinguishable from editorial.", upvotes: 18, daysAgo: 12 },
-      { id: "sc20", user: "journalism_prof", content: "No editorial board listed, no correction policy, no named editors. Major red flags.", upvotes: 33, daysAgo: 25 },
-    ],
-  },
-];
+/* ── Generate credibility chart from a base score (deterministic via seed) ── */
+function generateCredChart(score: number, seed: number): { month: string; score: number }[] {
+  const months = ["Oct", "Nov", "Dec", "Jan", "Feb", "Mar 1", "Mar 7"];
+  const variance = Math.min(score * 0.15, 15);
+  return months.map((month, i) => {
+    const hash = ((seed * 31 + i * 17) % 100) / 100;
+    const offset = (hash - 0.5) * 8;
+    const trend = (variance * 2 * i) / (months.length - 1) - variance;
+    return { month, score: Math.max(5, Math.min(95, Math.round(score + trend + offset))) };
+  });
+}
+
+/* ── Generate radar values from a base score (deterministic via seed) ── */
+function generateRadarValues(score: number, seed: number): number[][] {
+  return RADAR_CONFIGS.map((_, chartIdx) =>
+    Array.from({ length: 6 }, (_, axisIdx) => {
+      const hash = ((seed * 37 + chartIdx * 53 + axisIdx * 11) % 100) / 100;
+      return Math.max(5, Math.min(95, Math.round(score + (hash - 0.5) * 40)));
+    })
+  );
+}
+
+/* ── Build SourceInfo from API back-source + matched source record ── */
+function buildSourceInfo(
+  backSource: any,
+  matchedSource: any,
+  idx: number,
+): SourceInfo {
+  const credScore = matchedSource?.community_credibility_pct ?? 50;
+  const isCredible = matchedSource?.is_credible ?? credScore >= 50;
+  const name = backSource.source_name || matchedSource?.name || backSource.domain || `Source ${idx + 1}`;
+  const words = name.split(/\s+/);
+  const label = words.length >= 2 ? `${words[0]}\n${words.slice(1).join(" ")}` : name;
+  const seed = name.split("").reduce((s: number, c: string) => s + c.charCodeAt(0), 0);
+
+  return {
+    sourceId: matchedSource?.source_id ?? `bs-${idx}`,
+    name,
+    label,
+    domain: backSource.domain || matchedSource?.domain || "",
+    type: "News Source",
+    founded: "",
+    articleCount: matchedSource?.total_articles ?? 0,
+    isCredible,
+    credScore: Math.round(credScore),
+    credChange: credScore >= 60 ? `+${Math.round(credScore * 0.08)}%` : `-${Math.round((100 - credScore) * 0.06)}%`,
+    factChecks: matchedSource?.total_rounds ?? 0,
+    credChart: generateCredChart(credScore, seed),
+    radarValues: generateRadarValues(credScore, seed),
+    comments: [],
+  };
+}
 
 type Phase = "article" | "sources" | "sourceDetail" | "voting";
 
@@ -210,20 +153,40 @@ function timeAgo(d: string) {
 /* ═══════════════════════════════════════════════════════════════
    MAIN PAGE
    ═══════════════════════════════════════════════════════════════ */
-export default function VotePage() {
+function VotePageInner() {
   const { user } = useUser();
+  const searchParams = useSearchParams();
+  const articleIdParam = searchParams.get("article");
+
+  // Fetch specific article if param provided, otherwise fall back to first active
+  const { data: specificArticle } = useArticle(articleIdParam ?? undefined);
   const { data: ARTICLES = [] } = useArticles();
+  const { data: specificRound } = useRoundForArticle(articleIdParam ?? undefined);
   const { data: activeRounds = [] } = useActiveRounds();
   const { data: CURRENT_USER } = useCurrentUser();
   const { data: allSources = [] } = useSources();
   const placeVoteMutation = usePlaceVote();
 
-  const article = ARTICLES[0];
-  const round = activeRounds[0];
+  const article = specificArticle ?? ARTICLES[0];
+  const round = specificRound ?? activeRounds[0];
   const { data: comments = [] } = useCommentsForArticle(article?.article_id);
   const { data: backSourcesData = [] } = useArticleBackSources(article?.article_id);
   const { data: existingVote } = useUserVote(round?.round_id);
   const paragraphs = article?.article_text.split("\n\n") ?? [];
+
+  // Build source info list dynamically from back-sources API + sources catalog
+  const sourceInfoList: SourceInfo[] = useMemo(() => {
+    if (!backSourcesData.length) return [];
+    return backSourcesData.map((bs: any, idx: number) => {
+      const matched = allSources.find(
+        (s: any) =>
+          s.domain === bs.domain ||
+          s.name === bs.source_name ||
+          s.source_id === bs.source_id
+      );
+      return buildSourceInfo(bs, matched, idx);
+    });
+  }, [backSourcesData, allSources]);
 
   const [phase, setPhase] = useState<Phase>("article");
   const [stakeAmount, setStakeAmount] = useState(50);
@@ -410,7 +373,7 @@ export default function VotePage() {
         gsap.set(sEl, { y: 0 });
         // Reset all source nodes and hide all vert-conns/cards
         gsap.set(".s-node", { opacity: 1, x: 0, scale: 1 });
-        SOURCE_DATA.forEach((_, i) => {
+        sourceInfoList.forEach((_, i) => {
           gsap.set(`.s-article-card-${i}`, { opacity: 0 });
           gsap.set(`.s-vert-conn-${i}`, { scaleY: 0, opacity: 0 });
         });
@@ -457,15 +420,19 @@ export default function VotePage() {
 
   const credPct = round.total_credits_staked > 0
     ? Math.round((round.credible_credits / round.total_credits_staked) * 100) : 50;
-  const potentialPayout = Math.round(stakeAmount * (round.total_credits_staked / round.credible_credits));
+  const choicePool = selectedVote ? (selectedVote === "credible" ? round.credible_credits : round.not_credible_credits) + stakeAmount : 0;
+  const totalPool = round.total_credits_staked + stakeAmount;
+  const potentialPayout = choicePool > 0 ? Math.round((stakeAmount / choicePool) * totalPool) : 0;
   const stakeTier: "low" | "mid" | "high" = stakeAmount <= 25 ? "low" : stakeAmount <= 100 ? "mid" : "high";
 
-  const activeSource = SOURCE_DATA[activeSourceIdx];
-  const filteredComments = activeSource.comments.filter((c) => {
-    if (commentFilter === "today") return c.daysAgo < 1;
-    if (commentFilter === "week") return c.daysAgo <= 7;
-    return c.daysAgo <= 30;
-  });
+  const activeSource = sourceInfoList[activeSourceIdx] ?? sourceInfoList[0];
+  const filteredComments = activeSource
+    ? activeSource.comments.filter((c) => {
+        if (commentFilter === "today") return c.daysAgo < 1;
+        if (commentFilter === "week") return c.daysAgo <= 7;
+        return c.daysAgo <= 30;
+      })
+    : [];
 
   return (
     <div className="h-screen bg-[#FAFAF9] flex flex-col overflow-hidden">
@@ -547,7 +514,7 @@ export default function VotePage() {
 
           {/* Horizontal source chain */}
           <div className="flex items-center justify-center gap-0 px-4 overflow-visible">
-            {SOURCE_DATA.map((src, idx) => (
+            {sourceInfoList.map((src, idx) => (
               <div key={idx} className="contents">
                 {idx > 0 && <div className="s-conn w-10 h-[3px] bg-[#D6D3D1] origin-left shrink-0" />}
                 <div className={`s-node s-node-${idx} shrink-0 relative`}>
@@ -809,7 +776,7 @@ export default function VotePage() {
             </>) : (
             <>
               {/* Article view — articles from the selected source */}
-              {ARTICLES.filter(a => a.source_id === activeSource.sourceId && a.article_id !== article.article_id).map((srcArticle) => {
+              {ARTICLES.filter(a => activeSource && (a.source_id === activeSource.sourceId) && a.article_id !== article.article_id).map((srcArticle) => {
                 const srcParagraphs = srcArticle.article_text.split("\n\n");
                 return (
                   <div key={srcArticle.article_id} className="space-y-5">
@@ -1049,7 +1016,7 @@ export default function VotePage() {
                         stakeTier === "high" ? "text-[32px] text-[#292524]" : stakeTier === "mid" ? "text-[28px] text-[#292524]" : "text-2xl text-[#78716C]"
                       }`}>{stakeAmount}</span>
                     </div>
-                    <button onClick={() => setStakeAmount(Math.min(CURRENT_USER.credits, stakeAmount + 10))} className="w-9 h-9 rounded-[10px] bg-white border border-[#E7E5E4] shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex items-center justify-center text-[#78716C] hover:text-[#292524] transition-colors">
+                    <button onClick={() => setStakeAmount(Math.min(user.credits, stakeAmount + 10))} className="w-9 h-9 rounded-[10px] bg-white border border-[#E7E5E4] shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex items-center justify-center text-[#78716C] hover:text-[#292524] transition-colors">
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
@@ -1062,7 +1029,7 @@ export default function VotePage() {
                       return (
                         <button
                           key={amt}
-                          onClick={() => setStakeAmount(Math.min(CURRENT_USER.credits, amt))}
+                          onClick={() => setStakeAmount(Math.min(user.credits, amt))}
                           className={`flex-1 py-2.5 rounded-[10px] font-credit text-[13px] font-semibold transition-all ${
                             isActive && isHighAmt
                               ? "bg-[#B8935A]/10 text-[#B8935A] border-[1.5px] border-[#B8935A]"
@@ -1076,9 +1043,9 @@ export default function VotePage() {
                       );
                     })}
                     <button
-                      onClick={() => setStakeAmount(CURRENT_USER.credits)}
+                      onClick={() => setStakeAmount(user.credits)}
                       className={`flex-1 py-2.5 rounded-[10px] font-credit text-[13px] font-bold tracking-wide transition-all ${
-                        stakeAmount === CURRENT_USER.credits
+                        stakeAmount === user.credits
                           ? "bg-gradient-to-r from-[#C2724A] to-[#B8935A] text-white border-[1.5px] border-transparent shadow-[0_2px_8px_rgba(194,114,74,0.3)]"
                           : "bg-[#F1F1F1] text-[#A8A29E]"
                       }`}
@@ -1169,5 +1136,13 @@ export default function VotePage() {
 
       </div>
     </div>
+  );
+}
+
+export default function VotePage() {
+  return (
+    <Suspense>
+      <VotePageInner />
+    </Suspense>
   );
 }

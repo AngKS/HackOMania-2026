@@ -529,7 +529,7 @@ export default function ArticleViewPage() {
                   </div>
                 ) : (
                   <button
-                    onClick={() => setStakeOpen(true)}
+                    onClick={() => router.push(`/vote?article=${articleId}`)}
                     className="flex w-full items-center justify-center gap-2 rounded-xl h-12 text-base font-bold text-white bg-[#C2724A] hover:bg-[#A85D3A] transition-all shadow-sm"
                   >
                     <TrendingUp className="h-4 w-4" />
