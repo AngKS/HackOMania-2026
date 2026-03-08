@@ -190,11 +190,11 @@ Full API documentation available at `/docs` when the server is running (FastAPI 
 
 ## Contributors
 
-- [Kah Shin]()
-- [Stefanie]()
-- [Liching]()
-- [Elicia]()
-- [Julius]()
+- [Kah Shin](https://github.com/AngKS)
+- [Stefanie](https://github.com/qiaodotzip)
+- [Liching](https://github.com/lichingkim)
+- [Elicia](https://github.com/eliqiaa)
+- [Julius](https://github.com/juliusshiu)
 
 ---
 
