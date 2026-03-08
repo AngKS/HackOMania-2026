@@ -9,16 +9,6 @@ from ..services import settlement_service
 router = APIRouter(prefix="/settlement", tags=["settlement"])
 
 
-@router.post("/{round_id}")
-async def settle_round(round_id: UUID, request: Request):
-    client = request.app.state.ch_client
-    try:
-        result = settlement_service.settle_round(client, round_id)
-        return result
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
 @router.get("/history")
 async def list_settled_rounds(request: Request):
     client = request.app.state.ch_client

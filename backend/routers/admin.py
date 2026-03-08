@@ -3,10 +3,9 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
 
 from ..dependencies import require_admin
-from ..schemas import AdminUpdateDurationRequest
+from ..schemas import AdminUpdateDurationRequest, CreateRoundBody
 from ..services import admin_service, settlement_service, vote_service
 
 router = APIRouter(
@@ -14,10 +13,6 @@ router = APIRouter(
     tags=["admin"],
     dependencies=[Depends(require_admin)],
 )
-
-
-class CreateRoundBody(BaseModel):
-    article_id: UUID
 
 
 @router.post("/rounds")

@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from clickhouse_connect.driver import Client
 
-from ..schemas import Round
 from . import settlement_service, vote_service
 
 
