@@ -125,26 +125,66 @@ ClickHouse Cloud
 ### Prerequisites
 - Python 3.12+
 - Node.js 20+
+- [Docker](https://www.docker.com/) (for the OTel Collector)
 - [uv](https://docs.astral.sh/uv/) (Python package manager)
 - ClickHouse Cloud account (or local ClickHouse instance)
 
 ### Backend
 
 ```bash
-cd backend
-
 # Install dependencies
-uv sync
+uv sync --project backend
 
 # Set up environment variables
-cp .env.example .env  # Edit with your ClickHouse credentials
+cp .env.example .env  # Edit with your credentials (see table below)
 
-# Run the dev server
-uv run uvicorn app.main:app --reload
+# Run the dev server (from project root)
+uv run --project backend uvicorn backend.main:app --reload
 
 # Run tests
 uv run pytest tests/ -v
 ```
+
+### Observability (ClickStack)
+
+ClickHouse Cloud requires an OTel Collector as a middle layer to receive telemetry data. Start it before the backend:
+
+```bash
+docker run -d \
+  -e CLICKHOUSE_ENDPOINT="https://<your-clickhouse-host>:8443" \
+  -e CLICKHOUSE_USER="default" \
+  -e CLICKHOUSE_PASSWORD="<your-clickhouse-password>" \
+  -p 4317:4317 -p 4318:4318 \
+  clickhouse/clickstack-otel-collector:latest
+```
+
+Then set this in your `.env`:
+
+```
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+```
+
+The collector receives traces and metrics from the app on `localhost:4318` and forwards them to ClickHouse Cloud. Tables (`otel_traces`, `otel_logs`, `otel_metrics_*`) are auto-created on first data arrival.
+
+> **Note:** Observability is optional. The app runs fine without the collector — OTEL exports will silently fail with no impact on functionality.
+
+### Environment Variables
+
+| Variable | Default | Required | Description |
+|---|---|---|---|
+| `CLICKHOUSE_HOST` | `localhost` | Yes | ClickHouse Cloud hostname (e.g. `abc123.clickhouse.cloud`) |
+| `CLICKHOUSE_PORT` | `443` | Yes | ClickHouse native port (443 for Cloud, 8123 for local) |
+| `CLICKHOUSE_USER` | `default` | Yes | ClickHouse username |
+| `CLICKHOUSE_PASSWORD` | — | Yes | ClickHouse password |
+| `CLICKHOUSE_SECURE` | `true` | No | Use TLS (`true` for Cloud, `false` for local) |
+| `GOOGLE_CLIENT_ID` | — | Yes | Google OAuth client ID for user authentication |
+| `JWT_SECRET` | `truthstake-dev-secret` | Yes | Secret key for signing JWT tokens (change in production) |
+| `ADMIN_API_KEY` | `truthstake-admin-dev-key` | No | API key for admin endpoints (`X-Admin-Key` header) |
+| `ROUND_DURATION_MINUTES` | `180` | No | Default market round duration (3 hours) |
+| `DEFAULT_USER_CREDITS` | `100` | No | Starting credits for new users |
+| `OTEL_SERVICE_NAME` | `truthstake-api` | No | OpenTelemetry service name |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | No | OTel Collector endpoint (local Docker container, see Observability section above) |
+| `OTEL_LOG_LEVEL` | `INFO` | No | Log level for OpenTelemetry |
 
 ### Frontend
 
