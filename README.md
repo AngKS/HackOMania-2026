@@ -27,7 +27,8 @@ The result: users develop real media literacy skills through **active practice**
 
 ```
 1. Read article (source hidden)     -->  2. Check back-sources & comments
-                                              
+                                                       |
+                                                       v     
 4. Round closes, source revealed    <--  3. Stake credits: Credible?    
          |                                           
          v                                           
