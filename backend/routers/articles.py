@@ -16,11 +16,12 @@ async def list_articles(
     source: str | None = Query(None, description="Filter by source name (partial match, case-insensitive)"),
     topic: str | None = Query(None, description="Filter by tag/topic (exact match in tags array)"),
     max_length: int | None = Query(None, gt=0, description="Max article text length in characters"),
+    search: str | None = Query(None, min_length=1, max_length=200, description="Search across headline, article text, source name, and tags"),
 ):
-    """Return articles with optional filtering by source, topic, and length."""
+    """Return articles with optional filtering by source, topic, length, and free-text search."""
     client = request.app.state.ch_client
     return article_service.get_all_articles(
-        client, source=source, max_length=max_length, topic=topic,
+        client, source=source, max_length=max_length, topic=topic, search=search,
     )
 
 

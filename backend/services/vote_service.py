@@ -34,6 +34,17 @@ def get_active_round(client: Client) -> Round | None:
     return Round(**dict(zip(columns, result.result_rows[0])))
 
 
+def get_active_rounds(client: Client) -> list[Round]:
+    """Return all currently open rounds."""
+    result = client.query(
+        "SELECT * FROM rounds FINAL WHERE status = 'open' ORDER BY opens_at DESC"
+    )
+    if not result.result_rows:
+        return []
+    columns = result.column_names
+    return [Round(**dict(zip(columns, row))) for row in result.result_rows]
+
+
 def get_round_by_id(client: Client, round_id: UUID) -> Round | None:
     result = client.query(
         "SELECT * FROM rounds FINAL WHERE round_id = {id:UUID}",
@@ -82,14 +93,10 @@ def get_round_odds(client: Client, round_id: UUID) -> dict:
     }
 
 
-def create_round(client: Client, article_id: UUID) -> dict:
-    existing = get_active_round(client)
-    if existing is not None:
-        raise ValueError("A round is already active")
-
+def create_round(client: Client, article_id: UUID, duration_minutes: int | None = None) -> dict:
     now = datetime.now(timezone.utc)
     round_id = uuid.uuid4()
-    closes_at = now + timedelta(minutes=ROUND_DURATION_MINUTES)
+    closes_at = now + timedelta(minutes=duration_minutes or ROUND_DURATION_MINUTES)
 
     client.insert("rounds", [[
         round_id, article_id, now, closes_at,

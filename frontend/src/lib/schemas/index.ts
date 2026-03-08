@@ -84,10 +84,7 @@ export type RoundStatus = z.infer<typeof RoundStatusSchema>;
 
 export const VoteChoiceSchema = z.enum([
   "credible",
-  "mostly_credible",
-  "misleading",
   "not_credible",
-  "satire",
 ]);
 export type VoteChoice = z.infer<typeof VoteChoiceSchema>;
 
@@ -101,29 +98,11 @@ export const VOTE_CHOICE_CONFIG: Record<
     bgColor: "bg-credible/15",
     borderColor: "border-credible",
   },
-  mostly_credible: {
-    label: "Mostly Credible",
-    color: "text-mostly-credible",
-    bgColor: "bg-mostly-credible/15",
-    borderColor: "border-mostly-credible",
-  },
-  misleading: {
-    label: "Misleading",
-    color: "text-misleading",
-    bgColor: "bg-misleading/15",
-    borderColor: "border-misleading",
-  },
   not_credible: {
     label: "Not Credible",
     color: "text-not-credible",
     bgColor: "bg-not-credible/15",
     borderColor: "border-not-credible",
-  },
-  satire: {
-    label: "Satire",
-    color: "text-satire",
-    bgColor: "bg-satire/15",
-    borderColor: "border-satire",
   },
 };
 
@@ -149,10 +128,7 @@ export type Article = z.infer<typeof ArticleSchema>;
 
 export const VoteTalliesSchema = z.object({
   credible: z.number(),
-  mostly_credible: z.number(),
-  misleading: z.number(),
   not_credible: z.number(),
-  satire: z.number(),
 });
 export type VoteTallies = z.infer<typeof VoteTalliesSchema>;
 
@@ -212,6 +188,58 @@ export const CreditTransactionSchema = z.object({
   created_at: z.string(),
 });
 export type CreditTransaction = z.infer<typeof CreditTransactionSchema>;
+
+export const RoundStreamEventSchema = z.object({
+  round_id: z.string(),
+  credible_votes: z.number(),
+  not_credible_votes: z.number(),
+  credible_credits: z.number(),
+  not_credible_credits: z.number(),
+  total_credits: z.number(),
+  total_votes: z.number(),
+  credible_pct: z.number(),
+  not_credible_pct: z.number(),
+});
+export type RoundStreamEvent = z.infer<typeof RoundStreamEventSchema>;
+
+export interface OddsDataPoint {
+  timestamp: number;
+  timeLabel: string;
+  credible_credits: number;
+  not_credible_credits: number;
+  credible_pct: number;
+  not_credible_pct: number;
+}
+
+export const ActivityVoteEventSchema = z.object({
+  type: z.literal("vote"),
+  vote_id: z.string(),
+  article_id: z.string(),
+  round_id: z.string(),
+  user_id: z.string(),
+  username: z.string(),
+  vote_choice: VoteChoiceSchema,
+  credits_staked: z.number(),
+  voted_at: z.string(),
+});
+export type ActivityVoteEvent = z.infer<typeof ActivityVoteEventSchema>;
+
+export const ActivityCommentEventSchema = z.object({
+  type: z.literal("comment"),
+  comment_id: z.string(),
+  article_id: z.string(),
+  user_id: z.string(),
+  username: z.string(),
+  content: z.string(),
+  created_at: z.string(),
+});
+export type ActivityCommentEvent = z.infer<typeof ActivityCommentEventSchema>;
+
+export const ActivityEventSchema = z.discriminatedUnion("type", [
+  ActivityVoteEventSchema,
+  ActivityCommentEventSchema,
+]);
+export type ActivityEvent = z.infer<typeof ActivityEventSchema>;
 
 export const UserSchema = z.object({
   user_id: z.string().uuid(),

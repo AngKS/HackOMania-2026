@@ -10,18 +10,12 @@ interface OddsBarProps {
 
 const CHOICE_ORDER: VoteChoice[] = [
   "credible",
-  "mostly_credible",
-  "misleading",
   "not_credible",
-  "satire",
 ];
 
 const BAR_COLORS: Record<VoteChoice, string> = {
   credible: "bg-credible",
-  mostly_credible: "bg-mostly-credible",
-  misleading: "bg-misleading",
   not_credible: "bg-not-credible",
-  satire: "bg-satire",
 };
 
 export function OddsBar({
@@ -78,7 +72,7 @@ export function OddsBar({
   );
 }
 
-/* Legacy 2-option bar for backward compat */
+/* Simple 2-option bar helper */
 interface SimpleOddsBarProps {
   credible: number;
   notCredible: number;
@@ -94,10 +88,7 @@ export function SimpleOddsBar({
 }: SimpleOddsBarProps) {
   const tallies: VoteTallies = {
     credible,
-    mostly_credible: 0,
-    misleading: 0,
     not_credible: notCredible,
-    satire: 0,
   };
   return <OddsBar tallies={tallies} className={className} showLabels={showLabels} />;
 }

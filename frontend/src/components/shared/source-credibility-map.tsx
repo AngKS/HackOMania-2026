@@ -1,11 +1,83 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { Search, X } from "lucide-react";
-import { useMapPublishers, useSectorConfig } from "@/lib/queries";
-import type { MapSector, MapPublisher } from "@/lib/data/fake";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { Search, X, Loader2 } from "lucide-react";
+import { useSources } from "@/lib/queries";
 
-// ── Bubble packing helpers ────────────────────────────────────────────────────
+// ── Types ────────────────────────────────────────────────────────────────────
+
+type BackendSource = {
+  source_id: string;
+  name: string;
+  domain: string;
+  logo_url: string | null;
+  is_credible: number;
+  community_credibility_pct: number | null;
+  total_rounds: number;
+  correctly_voted_rounds: number;
+};
+
+type BubbleData = {
+  id: string;
+  name: string;
+  shortName: string;
+  domain: string;
+  credibility: number; // 0–100, -1 = unrated
+  totalRounds: number;
+  tier: "high" | "mid" | "low" | "unrated";
+};
+
+type PackedBubble = BubbleData & { x: number; y: number; r: number };
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function deriveScore(s: BackendSource): number {
+  if (s.community_credibility_pct != null) return Math.round(s.community_credibility_pct);
+  if (s.total_rounds > 0) return Math.round((s.correctly_voted_rounds / s.total_rounds) * 100);
+  return -1;
+}
+
+function shortName(name: string): string {
+  if (name.length <= 10) return name;
+  // Try abbreviation: first word
+  const words = name.split(" ");
+  if (words.length >= 2) {
+    const first = words[0].length <= 8 ? words[0] : words[0].slice(0, 7) + ".";
+    return first;
+  }
+  return name.slice(0, 9) + ".";
+}
+
+function tier(score: number): BubbleData["tier"] {
+  if (score < 0) return "unrated";
+  if (score >= 70) return "high";
+  if (score >= 40) return "mid";
+  return "low";
+}
+
+function bubbleColor(credibility: number): string {
+  if (credibility < 0) return "#A8A29E";
+  if (credibility >= 70) return "#0D9488";
+  if (credibility >= 40) return "#B8935A";
+  return "#C2724A";
+}
+
+function transformSources(sources: BackendSource[]): BubbleData[] {
+  return sources.map((s) => {
+    const score = deriveScore(s);
+    return {
+      id: s.source_id,
+      name: s.name,
+      shortName: shortName(s.name),
+      domain: s.domain,
+      credibility: score >= 0 ? score : 0,
+      totalRounds: s.total_rounds,
+      tier: tier(score),
+    };
+  });
+}
+
+// ── Bubble packing ───────────────────────────────────────────────────────────
 
 function seededRandom(seed: number) {
   let s = seed % 2147483647;
@@ -16,10 +88,8 @@ function seededRandom(seed: number) {
   };
 }
 
-type PackedBubble = MapPublisher & { x: number; y: number; r: number };
-
 function packBubbles(
-  pubs: MapPublisher[],
+  pubs: BubbleData[],
   width: number,
   height: number,
   seedBase: number
@@ -27,30 +97,18 @@ function packBubbles(
   const rand = seededRandom(seedBase);
   const cx = width / 2;
   const cy = height / 2;
-
-  // Clamp credibility to 1..100 for radius purposes
   const clamp = (v: number) => Math.max(1, Math.min(100, v));
-
-  // Radius: map credibility [1,100] → [12, 44]
   const toRadius = (c: number) => 12 + (clamp(c) / 100) * 32;
-
-  // Sort: largest (most credible) first so they go in center
   const sorted = [...pubs].sort((a, b) => clamp(b.credibility) - clamp(a.credibility));
-
   const placed: PackedBubble[] = [];
 
   for (const pub of sorted) {
     const r = toRadius(pub.credibility);
-
     if (placed.length === 0) {
       placed.push({ ...pub, x: cx + (rand() - 0.5) * 6, y: cy + (rand() - 0.5) * 6, r });
       continue;
     }
-
-    let bestX = cx;
-    let bestY = cy;
-    let bestScore = Infinity;
-
+    let bestX = cx, bestY = cy, bestScore = Infinity;
     const attempts = 80;
     for (let i = 0; i < attempts; i++) {
       const ref = placed[Math.floor(rand() * placed.length)];
@@ -58,11 +116,8 @@ function packBubbles(
       const dist = (ref.r + r) * (0.82 + rand() * 0.12);
       const tx = ref.x + Math.cos(angle) * dist;
       const ty = ref.y + Math.sin(angle) * dist;
-
-      // Keep within bounds with padding
       const pad = r + 4;
       if (tx < pad || tx > width - pad || ty < pad || ty > height - pad) continue;
-
       let overlapPenalty = 0;
       for (const p of placed) {
         const d = Math.sqrt((tx - p.x) ** 2 + (ty - p.y) ** 2);
@@ -71,48 +126,41 @@ function packBubbles(
       }
       const centerDist = Math.sqrt((tx - cx) ** 2 + (ty - cy) ** 2);
       const score = overlapPenalty + centerDist * 0.25;
-
-      if (score < bestScore) {
-        bestScore = score;
-        bestX = tx;
-        bestY = ty;
-      }
+      if (score < bestScore) { bestScore = score; bestX = tx; bestY = ty; }
     }
-
     placed.push({ ...pub, x: bestX, y: bestY, r });
   }
-
   return placed;
 }
 
-// ── Bubble color based on credibility ───────────────────────────────────────
-function bubbleColor(credibility: number): string {
-  if (credibility >= 70) return "#0D9488"; // teal – high credibility
-  if (credibility >= 40) return "#B8935A"; // amber – mid
-  return "#C2724A"; // coral – low credibility
-}
+// ── Tier panel config ────────────────────────────────────────────────────────
 
-// ── Single sector panel ───────────────────────────────────────────────────────
+const TIER_CONFIG: Record<BubbleData["tier"], { label: string; color: string; bgColor: string }> = {
+  high:    { label: "High Credibility (70%+)",  color: "#0D9488", bgColor: "#CCFBF1" },
+  mid:     { label: "Mid Credibility (40-69%)", color: "#B8935A", bgColor: "#FEF3C7" },
+  low:     { label: "Low Credibility (<40%)",   color: "#C2724A", bgColor: "#FEF9F5" },
+  unrated: { label: "Not Yet Rated",            color: "#A8A29E", bgColor: "#F5F5F4" },
+};
+
+// ── Single tier panel ────────────────────────────────────────────────────────
 
 const PANEL_W = 175;
 const PANEL_H = 210;
 
-function SectorPanel({
-  sector,
+function TierPanel({
+  tierKey,
   publishers,
   highlightedId,
   onBubbleClick,
   seedBase,
-  sectorConfig,
 }: {
-  sector: MapSector;
-  publishers: MapPublisher[];
+  tierKey: BubbleData["tier"];
+  publishers: BubbleData[];
   highlightedId: string | null;
-  onBubbleClick: (pub: MapPublisher) => void;
+  onBubbleClick: (pub: BubbleData) => void;
   seedBase: number;
-  sectorConfig: Record<MapSector, { label: string; color: string; bgColor: string }>;
 }) {
-  const config = sectorConfig[sector];
+  const config = TIER_CONFIG[tierKey];
   const packed = packBubbles(publishers, PANEL_W, PANEL_H, seedBase);
 
   return (
@@ -120,7 +168,6 @@ function SectorPanel({
       className="rounded-xl border border-[#E7E5E4] overflow-hidden"
       style={{ background: "#FAFAF9", width: PANEL_W }}
     >
-      {/* Sector label */}
       <div
         className="px-2.5 py-1.5 border-b border-[#E7E5E4]"
         style={{ background: "#F5F5F4" }}
@@ -129,14 +176,12 @@ function SectorPanel({
           {config.label}
         </span>
       </div>
-
-      {/* SVG bubble area */}
       <svg
         width={PANEL_W}
         height={PANEL_H}
         viewBox={`0 0 ${PANEL_W} ${PANEL_H}`}
         className="block"
-        style={{ background: config.bgColor, opacity: 1 }}
+        style={{ background: config.bgColor }}
       >
         {packed.map((b) => {
           const isHighlighted = highlightedId === b.id;
@@ -144,10 +189,6 @@ function SectorPanel({
           const color = bubbleColor(b.credibility);
           const showName = b.r >= 20;
           const showPct = b.r >= 14;
-          const displayPct =
-            b.credibility < 0
-              ? `${b.credibility}%`
-              : `${b.credibility}%`;
 
           return (
             <g
@@ -156,66 +197,39 @@ function SectorPanel({
               className="cursor-pointer"
               style={{ opacity: isDimmed ? 0.22 : 1, transition: "opacity 0.25s" }}
             >
-              {/* Highlight ring */}
               {isHighlighted && (
                 <circle
-                  cx={b.x}
-                  cy={b.y}
-                  r={b.r + 5}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth={2}
-                  strokeDasharray="4 3"
-                  className="animate-pulse"
+                  cx={b.x} cy={b.y} r={b.r + 5}
+                  fill="none" stroke={color} strokeWidth={2}
+                  strokeDasharray="4 3" className="animate-pulse"
                 />
               )}
-
-              {/* Main bubble */}
               <circle
-                cx={b.x}
-                cy={b.y}
-                r={b.r}
-                fill={color}
-                opacity={isHighlighted ? 1 : 0.92}
+                cx={b.x} cy={b.y} r={b.r}
+                fill={color} opacity={isHighlighted ? 1 : 0.92}
               />
-
-              {/* Name */}
               {showName && (
                 <text
-                  x={b.x}
-                  y={b.y - (showPct ? 5 : 0)}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize={b.r >= 32 ? 8 : 6.5}
-                  fontWeight={600}
-                  fill="white"
+                  x={b.x} y={b.y - (showPct ? 5 : 0)}
+                  textAnchor="middle" dominantBaseline="central"
+                  fontSize={b.r >= 32 ? 8 : 6.5} fontWeight={600} fill="white"
                   className="pointer-events-none select-none"
                 >
-                  {b.shortName.length > 12
-                    ? b.shortName.slice(0, 11) + "."
-                    : b.shortName}
+                  {b.shortName.length > 12 ? b.shortName.slice(0, 11) + "." : b.shortName}
                 </text>
               )}
-
-              {/* Credibility % */}
               {showPct && (
                 <text
-                  x={b.x}
-                  y={b.y + (showName ? 8 : 0)}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize={b.r >= 28 ? 11 : b.r >= 20 ? 9 : 8}
-                  fontWeight={800}
-                  fill="white"
+                  x={b.x} y={b.y + (showName ? 8 : 0)}
+                  textAnchor="middle" dominantBaseline="central"
+                  fontSize={b.r >= 28 ? 11 : b.r >= 20 ? 9 : 8} fontWeight={800} fill="white"
                   className="pointer-events-none select-none"
                 >
-                  {displayPct}
+                  {b.totalRounds > 0 ? `${b.credibility}%` : "N/A"}
                 </text>
               )}
-
-              {/* Tooltip for tiny bubbles */}
               {!showName && (
-                <title>{`${b.name} – ${b.credibility}%`}</title>
+                <title>{`${b.name} — ${b.totalRounds > 0 ? `${b.credibility}%` : "Not rated"} (${b.totalRounds} rounds)`}</title>
               )}
             </g>
           );
@@ -225,19 +239,17 @@ function SectorPanel({
   );
 }
 
-// ── Main component ─────────────────────────────────────────────────────────────
+// ── Main component ───────────────────────────────────────────────────────────
 
 export default function SourceCredibilityMap() {
-  const { data: MAP_PUBLISHERS = [] } = useMapPublishers();
-  const { data: SECTOR_CONFIG } = useSectorConfig();
+  const { data: rawSources, isLoading } = useSources();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const [highlightedSector, setHighlightedSector] = useState<MapSector | null>(null);
+  const [highlightedTier, setHighlightedTier] = useState<BubbleData["tier"] | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
-  const sectorRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const tierRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
@@ -248,73 +260,78 @@ export default function SourceCredibilityMap() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  if (!SECTOR_CONFIG) return null;
+  const allBubbles = useMemo(
+    () => transformSources((rawSources as BackendSource[]) ?? []),
+    [rawSources],
+  );
 
-  const sectors = Object.keys(SECTOR_CONFIG) as MapSector[];
+  const tiers = useMemo(() => {
+    const order: BubbleData["tier"][] = ["high", "mid", "low", "unrated"];
+    return order.filter((t) => allBubbles.some((b) => b.tier === t));
+  }, [allBubbles]);
 
-  // Search results: publishers + sectors
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-5 w-5 animate-spin text-[#A8A29E]" />
+      </div>
+    );
+  }
+
+  if (allBubbles.length === 0) return null;
+
   const searchResults =
     searchQuery.length > 1
       ? [
-          ...MAP_PUBLISHERS.filter(
+          ...allBubbles.filter(
             (p) =>
               p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              p.shortName.toLowerCase().includes(searchQuery.toLowerCase())
+              p.shortName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+              p.domain.toLowerCase().includes(searchQuery.toLowerCase())
           ).slice(0, 6),
-          ...sectors
-            .filter((s) =>
-              SECTOR_CONFIG[s].label
+          ...tiers
+            .filter((t) =>
+              TIER_CONFIG[t].label
                 .toLowerCase()
                 .includes(searchQuery.toLowerCase())
             )
-            .map((s) => ({ type: "sector" as const, sector: s })),
+            .map((t) => ({ type: "tier" as const, tier: t })),
         ]
       : [];
 
-  const handleSelectPublisher = (pub: MapPublisher) => {
+  const handleSelectPublisher = (pub: BubbleData) => {
     setHighlightedId(pub.id);
-    setHighlightedSector(pub.sector);
+    setHighlightedTier(pub.tier);
     setSearchQuery("");
     setSearchOpen(false);
-    // Scroll to sector panel
     setTimeout(() => {
-      sectorRefs.current[pub.sector]?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
+      tierRefs.current[pub.tier]?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 50);
-    setTimeout(() => {
-      setHighlightedId(null);
-      setHighlightedSector(null);
-    }, 3500);
+    setTimeout(() => { setHighlightedId(null); setHighlightedTier(null); }, 3500);
   };
 
-  const handleSelectSector = (sector: MapSector) => {
-    setHighlightedSector(sector);
+  const handleSelectTier = (t: BubbleData["tier"]) => {
+    setHighlightedTier(t);
     setSearchQuery("");
     setSearchOpen(false);
     setTimeout(() => {
-      sectorRefs.current[sector]?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
+      tierRefs.current[t]?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 50);
-    setTimeout(() => setHighlightedSector(null), 3500);
+    setTimeout(() => setHighlightedTier(null), 3500);
   };
 
   return (
     <div className="space-y-4">
-      {/* Title */}
       <div className="flex items-baseline gap-3">
         <h2 className="text-xl font-bold text-[#292524] tracking-tight">
           Source Credibility Map
         </h2>
         <span className="text-[11px] text-[#A8A29E] font-medium">
-          Bubble size = credibility
+          {allBubbles.length} sources · Bubble size = credibility
         </span>
       </div>
       <p className="text-[12px] text-[#78716C] -mt-2">
-        Publishers grouped by sector · Larger bubbles indicate higher credibility score
+        Sources grouped by community credibility tier · Larger bubbles indicate higher credibility score
       </p>
 
       {/* Search bar */}
@@ -323,22 +340,15 @@ export default function SourceCredibilityMap() {
           <Search className="w-4 h-4 text-[#A8A29E] shrink-0" />
           <input
             type="text"
-            placeholder="Search publisher or sector..."
+            placeholder="Search source or tier..."
             value={searchQuery}
             onFocus={() => setSearchOpen(true)}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setSearchOpen(true);
-            }}
+            onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
             className="flex-1 text-[13px] bg-transparent outline-none text-[#292524] placeholder:text-[#A8A29E]"
           />
           {searchQuery && (
             <button
-              onClick={() => {
-                setSearchQuery("");
-                setHighlightedId(null);
-                setHighlightedSector(null);
-              }}
+              onClick={() => { setSearchQuery(""); setHighlightedId(null); setHighlightedTier(null); }}
               className="text-[#A8A29E] hover:text-[#78716C] transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -346,37 +356,28 @@ export default function SourceCredibilityMap() {
           )}
         </div>
 
-        {/* Dropdown */}
         {searchOpen && searchResults.length > 0 && (
           <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E7E5E4] rounded-xl shadow-lg z-20 overflow-hidden">
             {searchResults.map((item, i) => {
-              if ("type" in item && item.type === "sector") {
-                const cfg = SECTOR_CONFIG[item.sector];
+              if ("type" in item && item.type === "tier") {
+                const cfg = TIER_CONFIG[item.tier];
                 return (
                   <button
-                    key={`sec-${item.sector}`}
-                    onClick={() => handleSelectSector(item.sector)}
+                    key={`tier-${item.tier}`}
+                    onClick={() => handleSelectTier(item.tier)}
                     className="flex items-center gap-3 w-full px-3.5 py-2.5 text-left hover:bg-[#F5F5F4] transition-colors border-t border-[#F5F5F4] first:border-0"
                   >
-                    <div
-                      className="w-5 h-5 rounded-md shrink-0 flex items-center justify-center"
-                      style={{ background: cfg.bgColor }}
-                    >
-                      <div
-                        className="w-2 h-2 rounded-full"
-                        style={{ background: cfg.color }}
-                      />
+                    <div className="w-5 h-5 rounded-md shrink-0 flex items-center justify-center" style={{ background: cfg.bgColor }}>
+                      <div className="w-2 h-2 rounded-full" style={{ background: cfg.color }} />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold text-[#292524]">
-                        {cfg.label}
-                      </p>
-                      <p className="text-[10px] text-[#A8A29E]">Sector</p>
+                      <p className="text-xs font-semibold text-[#292524]">{cfg.label}</p>
+                      <p className="text-[10px] text-[#A8A29E]">Tier</p>
                     </div>
                   </button>
                 );
               }
-              const pub = item as MapPublisher;
+              const pub = item as BubbleData;
               const color = bubbleColor(pub.credibility);
               return (
                 <button
@@ -384,21 +385,15 @@ export default function SourceCredibilityMap() {
                   onClick={() => handleSelectPublisher(pub)}
                   className="flex items-center gap-3 w-full px-3.5 py-2.5 text-left hover:bg-[#F5F5F4] transition-colors border-t border-[#F5F5F4] first:border-0"
                 >
-                  <div
-                    className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center"
-                    style={{ background: color }}
-                  >
+                  <div className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center" style={{ background: color }}>
                     <span className="text-[7px] font-bold text-white">
-                      {pub.credibility}
+                      {pub.totalRounds > 0 ? pub.credibility : "?"}
                     </span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-[#292524] truncate">
-                      {pub.name}
-                    </p>
+                    <p className="text-xs font-semibold text-[#292524] truncate">{pub.name}</p>
                     <p className="text-[10px] text-[#A8A29E]">
-                      {SECTOR_CONFIG[pub.sector].label} · {pub.credibility}%
-                      credibility
+                      {TIER_CONFIG[pub.tier].label} · {pub.totalRounds > 0 ? `${pub.credibility}% credibility` : "Not rated"}
                     </p>
                   </div>
                 </button>
@@ -408,30 +403,29 @@ export default function SourceCredibilityMap() {
         )}
       </div>
 
-      {/* Sector grid — 2 columns */}
+      {/* Tier grid — 2 columns */}
       <div className="grid grid-cols-2 gap-3">
-        {sectors.map((sector, si) => {
-          const pubs = MAP_PUBLISHERS.filter((p) => p.sector === sector);
-          const isSectorHighlighted = highlightedSector === sector;
+        {tiers.map((t, si) => {
+          const pubs = allBubbles.filter((p) => p.tier === t);
+          const isTierHighlighted = highlightedTier === t;
           return (
             <div
-              key={sector}
-              ref={(el) => { sectorRefs.current[sector] = el; }}
+              key={t}
+              ref={(el) => { tierRefs.current[t] = el; }}
               className="transition-all duration-300"
               style={{
-                outline: isSectorHighlighted
-                  ? `2px solid ${SECTOR_CONFIG[sector].color}`
+                outline: isTierHighlighted
+                  ? `2px solid ${TIER_CONFIG[t].color}`
                   : "2px solid transparent",
                 borderRadius: 12,
               }}
             >
-              <SectorPanel
-                sector={sector}
+              <TierPanel
+                tierKey={t}
                 publishers={pubs}
                 highlightedId={highlightedId}
                 onBubbleClick={handleSelectPublisher}
                 seedBase={(si + 1) * 6271}
-                sectorConfig={SECTOR_CONFIG}
               />
             </div>
           );

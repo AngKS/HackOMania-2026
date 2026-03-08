@@ -62,10 +62,7 @@ function getNetCredits(vote: Vote): number {
 
 const CHOICE_LABELS: Record<VoteChoice, string> = {
   credible: "Credible",
-  mostly_credible: "Mostly Credible",
-  misleading: "Misleading",
   not_credible: "Not Credible",
-  satire: "Satire",
 };
 
 function anim(visible: boolean, from: string = "translate-y-4") {
@@ -198,7 +195,7 @@ function RevealFlow({
   const crediblePct = totalPool > 0 ? Math.round((round.credible_credits / totalPool) * 100) : 50;
   const isWin = vote.is_correct === true;
   const netCredits = getNetCredits(vote);
-  const isCredibleResult = round.result === "credible" || round.result === "mostly_credible";
+  const isCredibleResult = round.result === "credible";
 
   useEffect(() => {
     if (sub === 0) { const t = setTimeout(() => { playWhoosh(); setSub(1); }, 300); return () => clearTimeout(t); }
@@ -489,7 +486,7 @@ function SummaryScreen({
         {settledRounds.slice(0, 5).map((r) => {
           const art = articleMap.get(r.article_id);
           if (!art) return null;
-          const isCredRes = r.result === "credible" || r.result === "mostly_credible";
+          const isCredRes = r.result === "credible";
           return (
             <div
               key={r.round_id}

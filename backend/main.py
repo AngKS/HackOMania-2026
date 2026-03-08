@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import clickhouse
 from .instrumented_client import InstrumentedClickHouseClient
 from .observability import get_tracer, init_telemetry, shutdown_telemetry
-from .routers import admin, analytics, articles, auth, comments, settlement, sources, summary, users, votes
+from .routers import activity, admin, analytics, articles, auth, comments, settlement, sources, summary, users, votes
 from .services import settlement_service
 
 logger = logging.getLogger("truthstake")
@@ -24,7 +24,7 @@ async def _auto_close_and_settle(app: FastAPI):
     Phase 2 — settle rounds that have been closed for at least 5 seconds
               (grace period for in-flight votes to land).
     """
-    GRACE_SECONDS = 5
+    GRACE_SECONDS = 30
     while True:
         try:
             client = app.state.ch_client
@@ -93,9 +93,18 @@ async def lifespan(app: FastAPI):
 
     task = asyncio.create_task(_auto_close_and_settle(app))
 
+    bot_task = None
+    if os.getenv("ENABLE_BOT_AGENTS", "true").lower() == "true":
+        from .bots.bot_loop import bot_voting_loop
+
+        bot_task = asyncio.create_task(bot_voting_loop(app))
+        logger.info("Bot agents enabled — background loop started.")
+
     yield
 
     task.cancel()
+    if bot_task is not None:
+        bot_task.cancel()
     shutdown_telemetry()
     if hasattr(app.state, "ch_client"):
         app.state.ch_client.close()
@@ -113,6 +122,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(activity.router)
 app.include_router(admin.router)
 app.include_router(auth.router)
 app.include_router(articles.router)

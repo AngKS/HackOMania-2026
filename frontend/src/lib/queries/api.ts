@@ -28,10 +28,7 @@ http.interceptors.request.use((config) => {
 function buildTallies(credible_credits: number, not_credible_credits: number) {
   return {
     credible: credible_credits,
-    mostly_credible: 0,
-    misleading: 0,
     not_credible: not_credible_credits,
-    satire: 0,
   };
 }
 
@@ -105,11 +102,27 @@ export const api = {
         r.data.map(enrichArticle).filter((a: Article) => a.topic === topic)
       ),
 
+  searchArticles: (query: string, topic?: Topic): Promise<Article[]> =>
+    http
+      .get("/articles", {
+        params: {
+          search: query || undefined,
+          topic: topic && topic !== "trending" ? topic : undefined,
+        },
+      })
+      .then((r) => r.data.map(enrichArticle)),
+
   // ── Rounds ──
   getActiveRounds: (): Promise<Round[]> =>
     http
       .get("/rounds/active")
-      .then((r) => [flattenRound(r.data)])
+      .then((r) => {
+        const data = r.data;
+        // Backend returns an array of {round, odds} objects
+        if (Array.isArray(data)) return data.map(flattenRound);
+        // Fallback: single object (legacy)
+        return [flattenRound(data)];
+      })
       .catch(() => []),
 
   getSettledRounds: (): Promise<Round[]> =>
@@ -134,7 +147,11 @@ export const api = {
   getRounds: (): Promise<Round[]> =>
     http
       .get("/rounds/active")
-      .then((r) => [flattenRound(r.data)])
+      .then((r) => {
+        const data = r.data;
+        if (Array.isArray(data)) return data.map(flattenRound);
+        return [flattenRound(data)];
+      })
       .catch(() => []),
 
   getRound: (id: string): Promise<Round | null> =>
@@ -178,6 +195,12 @@ export const api = {
       .then((r) => r.data)
       .catch(() => null),
 
+  getRoundVotesDetailed: (roundId: string): Promise<any[]> =>
+    http
+      .get(`/rounds/${roundId}/votes/detailed`)
+      .then((r) => r.data)
+      .catch(() => []),
+
   // ── User ──
   getCurrentUser: (): Promise<any | null> =>
     http
@@ -209,14 +232,20 @@ export const api = {
     userId: string;
     choice: string;
     creditsStaked: number;
-  }) =>
-    http
-      .post(`/rounds/${data.roundId}/vote`, {
-        user_id: data.userId,
-        vote_choice: data.choice,
-        credits_staked: data.creditsStaked,
-      })
-      .then((r) => r.data),
+  }) => {
+    // Only send user_id if it's a valid UUID (not "local-demo" or empty)
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const body: Record<string, unknown> = {
+      vote_choice: data.choice,
+      credits_staked: data.creditsStaked,
+    };
+    if (uuidRegex.test(data.userId)) {
+      body.user_id = data.userId;
+    }
+    return http
+      .post(`/rounds/${data.roundId}/vote`, body)
+      .then((r) => r.data);
+  },
 
   postComment: (data: {
     articleId: string;

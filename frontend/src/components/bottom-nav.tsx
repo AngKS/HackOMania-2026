@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Vote, BarChart3, Wallet } from "lucide-react";
+import { Home, Vote, BarChart3, User } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/vote", label: "Vote", icon: Vote },
   { href: "/results", label: "Results", icon: BarChart3 },
-  { href: "/portfolio", label: "Portfolio", icon: Wallet },
+  { href: "/profile", label: "Profile", icon: User },
 ];
 
 export function BottomNav() {

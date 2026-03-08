@@ -28,6 +28,15 @@ export function useArticlesByTopic(topic: Topic) {
   });
 }
 
+export function useSearchArticles(query: string, topic?: Topic) {
+  return useQuery({
+    queryKey: queryKeys.articles.search(query, topic),
+    queryFn: () => api.searchArticles(query, topic),
+    staleTime: 15_000,
+    enabled: query.length > 0,
+  });
+}
+
 export function useArticleBackSources(articleId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.articles.backSources(articleId!),

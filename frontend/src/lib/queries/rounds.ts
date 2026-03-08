@@ -23,8 +23,8 @@ export function useActiveRounds() {
   return useQuery({
     queryKey: queryKeys.rounds.active,
     queryFn: api.getActiveRounds,
-    staleTime: 30_000,
-    refetchInterval: 30_000,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
   });
 }
 

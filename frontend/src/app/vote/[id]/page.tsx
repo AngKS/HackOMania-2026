@@ -18,13 +18,17 @@ import { TopicChip } from "@/components/shared/topic-chip";
 import { useArticle, useRoundForArticle, usePlaceVote, useUserVote } from "@/lib/queries";
 import { VOTE_CHOICE_CONFIG, type VoteChoice } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { useRoundStream } from "@/hooks/use-round-stream";
+import dynamic from "next/dynamic";
+
+const LiveOddsChart = dynamic(
+  () => import("@/components/charts/live-odds-chart").then((m) => ({ default: m.LiveOddsChart })),
+  { ssr: false }
+);
 import {
   ArrowLeft,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
-  ShieldCheck,
-  Laugh,
   Clock,
   TrendingUp,
   Coins,
@@ -36,10 +40,7 @@ const PRESETS = [10, 25, 50, 100];
 
 const VOTE_ICONS: Record<VoteChoice, typeof CheckCircle2> = {
   credible: CheckCircle2,
-  mostly_credible: ShieldCheck,
-  misleading: AlertTriangle,
   not_credible: XCircle,
-  satire: Laugh,
 };
 
 export default function VoteByIdPage() {
@@ -52,18 +53,14 @@ export default function VoteByIdPage() {
   const { data: round } = useRoundForArticle(articleId);
   const { data: existingVote } = useUserVote(round?.round_id);
   const placeVote = usePlaceVote();
+  const { dataPoints } = useRoundStream(round?.status === "open" ? round?.round_id : undefined);
 
   const [choice, setChoice] = useState<VoteChoice | null>(null);
   const [stakeAmount, setStakeAmount] = useState<string>("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  // Redirect away if round is no longer open
-  useEffect(() => {
-    if (article && round && round.status !== "open") {
-      router.replace(`/article/${articleId}`);
-    }
-  }, [article, round, articleId, router]);
+  // No longer auto-redirect — the UI now shows a "round closed" message instead
 
   // Already voted
   useEffect(() => {
@@ -80,7 +77,7 @@ export default function VoteByIdPage() {
     );
   }
 
-  if (!article || !round) {
+  if (!article) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-muted-foreground">
         Article not found
@@ -88,8 +85,26 @@ export default function VoteByIdPage() {
     );
   }
 
+  if (!round) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center gap-4">
+        <p className="text-muted-foreground">No active staking round for this article.</p>
+        <Button variant="outline" onClick={() => router.push("/articles")}>
+          Back to Articles
+        </Button>
+      </div>
+    );
+  }
+
   if (round.status !== "open" && !submitted) {
-    return null;
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center px-6 text-center gap-4">
+        <p className="text-muted-foreground">This staking round has closed.</p>
+        <Button variant="outline" onClick={() => router.push("/articles")}>
+          Back to Articles
+        </Button>
+      </div>
+    );
   }
 
   const stake = parseInt(stakeAmount) || 0;
@@ -188,10 +203,13 @@ export default function VoteByIdPage() {
           <OddsBar tallies={round.tallies} />
         </div>
 
+        {/* Live market momentum chart */}
+        <LiveOddsChart data={dataPoints} />
+
         {/* Vote selection */}
         <div className="space-y-3">
           <h3 className="text-sm font-semibold">Your Verdict</h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3">
             {(Object.keys(VOTE_CHOICE_CONFIG) as VoteChoice[]).map((vc) => {
               const config = VOTE_CHOICE_CONFIG[vc];
               const Icon = VOTE_ICONS[vc];
@@ -205,7 +223,7 @@ export default function VoteByIdPage() {
                   type="button"
                   onClick={() => setChoice(vc)}
                   className={cn(
-                    "flex flex-col items-center gap-1.5 rounded-xl border-2 p-4 transition-all",
+                    "flex flex-col items-center gap-2 rounded-xl border-2 p-5 transition-all",
                     isSelected
                       ? cn(config.borderColor, config.bgColor)
                       : "border-border bg-card hover:bg-surface-elevated"
@@ -213,14 +231,14 @@ export default function VoteByIdPage() {
                 >
                   <Icon
                     className={cn(
-                      "h-6 w-6",
+                      "h-7 w-7",
                       isSelected ? config.color : "text-muted-foreground"
                     )}
                   />
-                  <span className="text-xs font-semibold">{config.label}</span>
+                  <span className="text-sm font-semibold">{config.label}</span>
                   <span
                     className={cn(
-                      "font-credit text-[11px]",
+                      "font-credit text-xs",
                       isSelected ? config.color : "text-muted-foreground"
                     )}
                   >

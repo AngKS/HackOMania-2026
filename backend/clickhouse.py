@@ -53,7 +53,6 @@ def _create_transactional_tables(client):
             source String DEFAULT '' CODEC(LZ4HC),
             tags Array(String) DEFAULT [] CODEC(ZSTD(1)),
             is_synthetic UInt8 CODEC(T64, ZSTD(1)),
-            tags Array(String) DEFAULT [] CODEC(ZSTD(1)),
             published_date Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)),
             created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
             updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))

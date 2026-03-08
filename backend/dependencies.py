@@ -34,3 +34,19 @@ async def get_current_user_id(
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
     return user_id
+
+
+_bearer_scheme_optional = HTTPBearer(auto_error=False)
+
+
+async def get_current_user_id_optional(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme_optional),
+) -> uuid.UUID | None:
+    """Like get_current_user_id but returns None instead of 401 if no token."""
+    if credentials is None:
+        return None
+    try:
+        payload = auth_service.decode_jwt(credentials.credentials)
+        return uuid.UUID(payload["sub"])
+    except Exception:
+        return None

@@ -10,3 +10,12 @@ export function useUserVote(roundId: string | undefined) {
     enabled: !!roundId,
   });
 }
+
+export function useRoundVotesDetailed(roundId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.votes.detailedForRound(roundId!),
+    queryFn: () => api.getRoundVotesDetailed(roundId!),
+    staleTime: 60_000,
+    enabled: !!roundId,
+  });
+}

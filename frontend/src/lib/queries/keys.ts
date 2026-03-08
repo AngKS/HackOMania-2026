@@ -4,6 +4,7 @@ export const queryKeys = {
     byId: (id: string) => ["articles", id] as const,
     byTopic: (topic: string) => ["articles", "topic", topic] as const,
     backSources: (id: string) => ["articles", id, "backSources"] as const,
+    search: (query: string, topic?: string) => ["articles", "search", query, topic] as const,
   },
   rounds: {
     all: ["rounds"] as const,
@@ -24,6 +25,7 @@ export const queryKeys = {
   },
   votes: {
     forRound: (roundId: string) => ["votes", "forRound", roundId] as const,
+    detailedForRound: (roundId: string) => ["votes", "detailed", roundId] as const,
   },
   user: {
     current: ["user", "current"] as const,

@@ -1,430 +1,614 @@
 "use client";
 
-import { useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
 import { TopicChip } from "@/components/shared/topic-chip";
 import { CountdownTimer } from "@/components/shared/countdown-timer";
-import { OddsBar } from "@/components/shared/odds-bar";
-import { CreditDisplay } from "@/components/shared/credit-display";
 import {
   useArticles,
   useActiveRounds,
-  useCommentsForArticle,
+  useSettledRounds,
+  useSources,
 } from "@/lib/queries";
-import { TOPIC_LABELS, type Topic, type VoteChoice } from "@/lib/schemas";
+import { TOPIC_LABELS, type Topic } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { useRoundStream } from "@/hooks/use-round-stream";
+import { MiniSparkline } from "@/components/charts/mini-sparkline";
 import {
+  BarChart3,
   Clock,
   Coins,
-  TrendingUp,
   ChevronRight,
-  MessageSquare,
-  ThumbsUp,
   Globe,
+  CheckCircle2,
+  Trophy,
+  XCircle,
+  TrendingUp,
+  Flame,
 } from "lucide-react";
 import { useUser } from "@/lib/user-context";
+
+function HeroSparkline({ roundId }: { roundId: string }) {
+  const { dataPoints } = useRoundStream(roundId);
+  return <MiniSparkline data={dataPoints} width={80} height={24} />;
+}
+
+function HotArticleSparkline({ roundId }: { roundId: string }) {
+  const { dataPoints } = useRoundStream(roundId);
+  return <MiniSparkline data={dataPoints} width={50} height={16} />;
+}
 
 export default function HomePage() {
   const { user } = useUser();
   const { data: articles = [], isLoading: articlesLoading } = useArticles();
   const { data: activeRounds = [] } = useActiveRounds();
+  const { data: settledRounds = [] } = useSettledRounds();
+  const { data: sources = [] } = useSources();
 
-  // Build article lookup
   const articleMap = useMemo(
     () => new Map(articles.map((a) => [a.article_id, a])),
     [articles]
   );
 
-  // Hero picks: active rounds whose article matches user interests
-  const heroRounds = useMemo(() => {
-    return activeRounds
-      .filter((r) => {
-        const article = articleMap.get(r.article_id);
-        return article && (user.topics.length === 0 || user.topics.includes(article.topic));
-      })
-      .slice(0, 5);
-  }, [activeRounds, articleMap, user.topics]);
+  // Rounds with their articles resolved
+  const roundsWithArticles = useMemo(
+    () =>
+      activeRounds
+        .map((r) => ({ round: r, article: articleMap.get(r.article_id) }))
+        .filter((x): x is { round: typeof x.round; article: NonNullable<typeof x.article> } => !!x.article),
+    [activeRounds, articleMap]
+  );
 
-  // Feed: grouped by user's topics
+  // Hero: first active round
+  const [heroIdx, setHeroIdx] = useState(0);
+  const hero = roundsWithArticles[heroIdx] ?? null;
+
+  // Hot articles sidebar: top rounds by credits staked
+  const hotArticles = useMemo(
+    () =>
+      [...roundsWithArticles]
+        .sort((a, b) => b.round.total_credits_staked - a.round.total_credits_staked)
+        .slice(0, 3),
+    [roundsWithArticles]
+  );
+
+  // Hot publishers
+  const hotPublishers = useMemo(() => {
+    if (!sources || (sources as any[]).length === 0) return [];
+    return (sources as any[])
+      .filter((s) => s.total_rounds > 0)
+      .sort((a, b) => b.total_rounds - a.total_rounds)
+      .slice(0, 4)
+      .map((s) => ({
+        ...s,
+        credPct:
+          s.community_credibility_pct != null
+            ? Math.round(s.community_credibility_pct)
+            : s.total_rounds > 0
+            ? Math.round((s.correctly_voted_rounds / s.total_rounds) * 100)
+            : null,
+      }));
+  }, [sources]);
+
+  // Feed grouped by user topics
   const feedGroups = useMemo(() => {
-    const topics = user.topics.length > 0 ? user.topics : ["news", "technology", "politics"];
-    return (topics as Topic[])
+    const topics = user.topics.length > 0 ? user.topics : (["news", "technology", "politics"] as Topic[]);
+    return topics
       .map((topic) => ({
         topic,
-        rounds: activeRounds.filter((r) => {
-          const article = articleMap.get(r.article_id);
-          return article?.topic === topic;
-        }),
+        items: roundsWithArticles.filter((x) => x.article.topic === topic),
       }))
-      .filter((g) => g.rounds.length > 0);
-  }, [activeRounds, articleMap, user.topics]);
+      .filter((g) => g.items.length > 0);
+  }, [roundsWithArticles, user.topics]);
 
-  // Explore: rounds not in user's topics
-  const exploreRounds = useMemo(() => {
-    const topics = user.topics.length > 0 ? user.topics : ["news", "technology", "politics"];
-    return activeRounds.filter((r) => {
-      const a = articleMap.get(r.article_id);
-      return a && !topics.includes(a.topic);
-    });
-  }, [activeRounds, articleMap, user.topics]);
-
-  const [heroIndex, setHeroIndex] = useState(0);
-  const activeHeroRound = heroRounds[heroIndex];
-  const heroArticle = activeHeroRound
-    ? articleMap.get(activeHeroRound.article_id) ?? null
-    : null;
-
-  // Swipe handling
+  // Swipe handling for hero
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
-  const bannerRef = useRef<HTMLDivElement>(null);
-  const [swiping, setSwiping] = useState(false);
-  const [swipeOffset, setSwipeOffset] = useState(0);
-
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     touchStartX.current = e.touches[0].clientX;
-    setSwiping(true);
-    setSwipeOffset(0);
   }, []);
-
-  const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    touchEndX.current = e.touches[0].clientX;
-    const diff = touchEndX.current - touchStartX.current;
-    setSwipeOffset(diff * 0.3);
-  }, []);
-
   const handleTouchEnd = useCallback(() => {
-    setSwiping(false);
-    setSwipeOffset(0);
     const diff = touchStartX.current - touchEndX.current;
     if (Math.abs(diff) > 50) {
-      if (diff > 0 && heroIndex < heroRounds.length - 1) {
-        setHeroIndex((i) => i + 1);
-      } else if (diff < 0 && heroIndex > 0) {
-        setHeroIndex((i) => i - 1);
-      }
+      if (diff > 0 && heroIdx < roundsWithArticles.length - 1) setHeroIdx((i) => i + 1);
+      else if (diff < 0 && heroIdx > 0) setHeroIdx((i) => i - 1);
     }
-  }, [heroIndex, heroRounds.length]);
+  }, [heroIdx, roundsWithArticles.length]);
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    touchEndX.current = e.touches[0].clientX;
+  }, []);
 
   if (articlesLoading) {
     return (
-      <div className="space-y-6">
-        <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
-          <span className="text-2xl font-bold text-[#292524] tracking-tight">TruthStake</span>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
-            <Coins className="w-4 h-4 text-[#C2724A]" />
-            <span className="font-credit text-sm font-bold text-[#292524]">{user.credits.toLocaleString()}</span>
+      <div className="min-h-dvh bg-[#FAFAF9]">
+        <div className="mx-auto max-w-6xl px-4 py-6 space-y-4">
+          <div className="h-72 rounded-2xl bg-white border border-[#E7E5E4] animate-pulse" />
+          <div className="grid sm:grid-cols-2 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-32 rounded-xl bg-white border border-[#E7E5E4] animate-pulse" />
+            ))}
           </div>
-        </header>
-        <div className="px-6 space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-32 rounded-2xl bg-[#F1F1F1] animate-pulse" />
-          ))}
         </div>
       </div>
     );
   }
 
+  const heroTotal = hero ? hero.round.tallies.credible + hero.round.tallies.not_credible : 0;
+  const heroCredPct = hero && heroTotal > 0 ? Math.round((hero.round.tallies.credible / heroTotal) * 100) : 50;
+
   return (
-    <div className="space-y-6">
-      {/* Top bar */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-[#E7E5E4] bg-[#FAFAF9]">
-        <span className="text-2xl font-bold text-[#292524] tracking-tight">
-          TruthStake
-        </span>
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
-          <Coins className="w-4 h-4 text-[#C2724A]" />
-          <span className="font-credit text-sm font-bold text-[#292524]">
-            {user.credits.toLocaleString()}
-          </span>
-        </div>
-      </header>
+    <div className="min-h-dvh bg-[#FAFAF9]">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 space-y-6">
 
-      {/* Swipeable Hero Banner */}
-      {heroArticle && activeHeroRound && (
-        <section className="relative px-4 sm:px-6">
-          <div className="relative overflow-hidden rounded-2xl">
-            <div
-              className="pointer-events-none absolute inset-0 rounded-2xl"
-              style={{
-                background:
-                  "radial-gradient(ellipse 90% 80% at 50% 50%, rgba(194,114,74,0.12) 0%, transparent 70%)",
-                filter: "blur(24px)",
-              }}
-            />
+        {/* ═══════════════ TOP SECTION: Hero + Sidebar ═══════════════ */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5">
 
+          {/* ── Hero Banner ── */}
+          {hero ? (
             <div
-              ref={bannerRef}
+              className="rounded-2xl overflow-hidden border border-[#E7E5E4] bg-gradient-to-br from-[#2C1810] via-[#1C1410] to-[#1A1612]"
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
-              className="relative overflow-hidden rounded-2xl border border-[#E7E5E4] bg-[#FFFCFA] shadow-[0_4px_24px_rgba(194,114,74,0.10),0_1px_4px_rgba(41,37,36,0.04)]"
-              style={{
-                transform: swiping ? `translateX(${swipeOffset}px)` : undefined,
-                transition: swiping ? "none" : "transform 0.3s ease-out",
-              }}
             >
-              <div
-                className="pointer-events-none absolute inset-0 rounded-2xl"
-                style={{
-                  background:
-                    "radial-gradient(ellipse 80% 50% at 80% 0%, rgba(194,114,74,0.10) 0%, transparent 60%), radial-gradient(ellipse 60% 40% at 20% 100%, rgba(184,147,90,0.08) 0%, transparent 50%)",
-                }}
-              />
+              {/* Top bar */}
+              <HeroTopBar roundId={hero.round.round_id} closesAt={hero.round.closes_at} />
 
-              <div className="relative p-5 sm:p-6 space-y-4">
+              {/* Content */}
+              <div className="px-5 py-5 space-y-4">
                 <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 rounded-full bg-[#F1EBE5] border border-[#E0C9B8] text-[11px] font-bold tracking-wider text-[#8B5E3C] uppercase">
-                    {heroArticle.topic}
+                  <span className="px-2.5 py-1 rounded-md bg-[#C2724A]/20 text-[10px] font-bold text-[#C2724A] uppercase tracking-wider">
+                    {hero.article.topic}
                   </span>
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E7E5E4] text-[11px] font-semibold text-[#292524]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#C2724A] inline-block" />
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-semibold text-white/70">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488]" />
                     LIVE
                   </span>
-                  <div className="ml-auto flex items-center gap-1 text-[11px] text-[#78716C]">
-                    <Clock className="h-3 w-3" />
-                    <CountdownTimer closesAt={activeHeroRound.closes_at} />
+                </div>
+
+                <h1 className="text-xl sm:text-2xl font-bold leading-tight text-white tracking-tight">
+                  {hero.article.headline}
+                </h1>
+
+                {hero.article.article_text && (
+                  <p className="text-sm text-white/50 leading-relaxed line-clamp-2">
+                    {hero.article.article_text}
+                  </p>
+                )}
+
+                {/* Stats row */}
+                <div className="flex items-center gap-4 text-xs text-white/40">
+                  <span className="flex items-center gap-1">
+                    <TrendingUp className="h-3 w-3" />
+                    {hero.round.total_credits_staked.toLocaleString()} credits staked
+                  </span>
+                  <HeroSparkline roundId={hero.round.round_id} />
+                </div>
+
+                {/* Community vote bar */}
+                <div className="space-y-2">
+                  <p className="font-mono text-[10px] font-medium tracking-widest text-white/30 uppercase">
+                    Community Vote
+                  </p>
+                  <div className="flex rounded-lg overflow-hidden h-8">
+                    <div
+                      className="flex items-center justify-center bg-[#0D9488] transition-all"
+                      style={{ width: `${Math.max(heroCredPct, 8)}%` }}
+                    >
+                      <span className="text-[11px] font-bold text-white">
+                        {heroCredPct}% Credible
+                      </span>
+                    </div>
+                    <div
+                      className="flex items-center justify-center bg-white/10 flex-1 transition-all"
+                    >
+                      <span className="text-[11px] font-bold text-white/60">
+                        {100 - heroCredPct}% Not Credible
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <h1 className="text-xl sm:text-2xl font-bold leading-tight tracking-tight text-[#1C1917]">
-                  {heroArticle.headline}
-                </h1>
-
-                <div className="flex items-center gap-4 text-xs text-[#78716C]">
-                  <span className="flex items-center gap-1">
-                    <TrendingUp className="h-3 w-3" />
-                    <CreditDisplay
-                      amount={activeHeroRound.total_credits_staked}
-                      size="sm"
-                      showIcon={false}
-                    />{" "}
-                    staked
-                  </span>
+                {/* Vote buttons + CTA */}
+                <div className="flex items-center gap-3">
+                  <div className="flex flex-1 gap-2">
+                    <Link
+                      href={`/vote/${hero.article.article_id}`}
+                      className="flex-1 flex items-center justify-center gap-2 h-10 rounded-xl bg-[#0D9488]/15 border border-[#0D9488]/30 text-[#0D9488] text-sm font-semibold hover:bg-[#0D9488]/25 transition-colors"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Credible
+                    </Link>
+                    <Link
+                      href={`/vote/${hero.article.article_id}`}
+                      className="flex-1 flex items-center justify-center gap-2 h-10 rounded-xl bg-white/5 border border-white/10 text-white/60 text-sm font-semibold hover:bg-white/10 transition-colors"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Not Credible
+                    </Link>
+                  </div>
                 </div>
 
-                {/* Community vote pills */}
-                <div className="space-y-2">
-                  <p className="font-credit text-[10px] font-medium tracking-widest text-[#A8A29E] uppercase">
-                    Community Vote
-                  </p>
-                  {(() => {
-                    const total = Object.values(activeHeroRound.tallies).reduce(
-                      (s, v) => s + v,
-                      0
-                    );
-                    const picks: {
-                      key: VoteChoice;
-                      label: string;
-                      bg: string;
-                      border: string;
-                      text: string;
-                    }[] = [
-                      {
-                        key: "credible",
-                        label: "Credible",
-                        bg: "bg-[#E6FAF8]",
-                        border: "border-[#A7D9D4]",
-                        text: "text-[#0D9488]",
-                      },
-                      {
-                        key: "mostly_credible",
-                        label: "Mostly",
-                        bg: "bg-[#FDF6EC]",
-                        border: "border-[#E0C9A0]",
-                        text: "text-[#B8935A]",
-                      },
-                      {
-                        key: "not_credible",
-                        label: "Not Credible",
-                        bg: "bg-[#FEF0EC]",
-                        border: "border-[#EAB89A]",
-                        text: "text-[#C2724A]",
-                      },
-                    ];
-                    return (
-                      <div className="flex gap-2">
-                        {picks.map(({ key, label, bg, border, text }) => {
-                          const pct =
-                            total > 0
-                              ? Math.round(
-                                  (activeHeroRound.tallies[key] / total) * 100
-                                )
-                              : 0;
-                          return (
-                            <span
-                              key={key}
-                              className={cn(
-                                "flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold",
-                                bg,
-                                border,
-                                text
-                              )}
-                            >
-                              <span className="font-credit font-bold">
-                                {pct}%
-                              </span>
-                              {label}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <Link href={`/article/${heroArticle.article_id}`}>
-                  <button
-                    type="button"
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C2724A] hover:bg-[#A85D3A] text-white text-sm font-bold transition-colors mt-1"
-                  >
-                    Read &amp; Vote
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
+                <Link
+                  href={`/article/${hero.article.article_id}`}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C2724A] hover:bg-[#A85D3A] text-white text-sm font-bold transition-colors"
+                >
+                  Read & Vote
+                  <ChevronRight className="h-4 w-4" />
                 </Link>
+
+                {/* Dot indicators */}
+                {roundsWithArticles.length > 1 && (
+                  <div className="flex items-center gap-1.5 pt-1">
+                    {roundsWithArticles.slice(0, 5).map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setHeroIdx(i)}
+                        className={cn(
+                          "h-1 rounded-full transition-all",
+                          i === heroIdx ? "w-5 bg-[#C2724A]" : "w-1.5 bg-white/20"
+                        )}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <PreviousRoundsPanel settledRounds={settledRounds} articleMap={articleMap} />
+          )}
+
+          {/* ── Right Sidebar ── */}
+          <div className="flex flex-col gap-4">
+            {/* Hot Articles */}
+            <div className="rounded-xl border border-[#E7E5E4] bg-white overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+                <h2 className="text-xs font-bold text-[#292524] flex items-center gap-1.5 uppercase tracking-wider">
+                  <Flame className="h-3.5 w-3.5 text-[#C2724A]" />
+                  Hot Articles
+                </h2>
+                <Link href="/articles" className="text-[10px] font-medium text-[#C2724A] hover:underline flex items-center gap-0.5">
+                  See all <ChevronRight className="h-3 w-3" />
+                </Link>
+              </div>
+              <div className="divide-y divide-[#F5F5F4]">
+                {hotArticles.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-xs text-[#A8A29E]">
+                    No active articles
+                  </div>
+                ) : (
+                  hotArticles.map(({ round, article }) => {
+                    const total = round.tallies.credible + round.tallies.not_credible;
+                    const credPct = total > 0 ? Math.round((round.tallies.credible / total) * 100) : 50;
+                    const timeLeft = getTimeLeftStr(round.closes_at);
+
+                    return (
+                      <Link
+                        key={round.round_id}
+                        href={`/article/${article.article_id}`}
+                        className="block px-4 py-3 hover:bg-[#FAFAF9] transition-colors"
+                      >
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#C2724A]/10 text-[#C2724A]">
+                            {article.topic}
+                          </span>
+                          <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#0D9488]/10 text-[#0D9488]">
+                            <span className="w-1 h-1 rounded-full bg-[#0D9488]" />
+                            OPEN
+                          </span>
+                          <span className="ml-auto text-[10px] text-[#A8A29E]">
+                            {timeLeft}
+                          </span>
+                        </div>
+                        <p className="text-[13px] font-semibold text-[#292524] leading-snug line-clamp-2 mb-1.5">
+                          {article.headline}
+                        </p>
+                        <div className="flex items-center gap-2 text-[10px] text-[#A8A29E]">
+                          <span className="flex items-center gap-1">
+                            <Coins className="h-2.5 w-2.5 text-[#B8935A]" />
+                            {round.total_credits_staked.toLocaleString()} credits
+                          </span>
+                          <HotArticleSparkline roundId={round.round_id} />
+                        </div>
+                      </Link>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* Hot Publishers */}
+            <div className="rounded-xl border border-[#E7E5E4] bg-white overflow-hidden flex-1 flex flex-col">
+              <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+                <h2 className="text-xs font-bold text-[#292524] flex items-center gap-1.5 uppercase tracking-wider">
+                  <Globe className="h-3.5 w-3.5 text-[#0D9488]" />
+                  Hot Publishers
+                </h2>
+                <Link href="/source-map" className="text-[10px] font-medium text-[#C2724A] hover:underline flex items-center gap-0.5">
+                  Customize <ChevronRight className="h-3 w-3" />
+                </Link>
+              </div>
+              <div className="divide-y divide-[#F5F5F4] flex-1">
+                {hotPublishers.length === 0 ? (
+                  <div className="px-4 py-6 text-center text-xs text-[#A8A29E]">
+                    No publishers with rounds yet
+                  </div>
+                ) : (
+                  hotPublishers.map((pub: any) => (
+                    <div
+                      key={pub.source_id}
+                      className="flex items-center gap-3 px-4 py-2.5"
+                    >
+                      {/* Avatar */}
+                      <div className="w-8 h-8 rounded-lg bg-[#F5F5F4] flex items-center justify-center text-[11px] font-bold text-[#78716C] shrink-0">
+                        {pub.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[12px] font-semibold text-[#292524] truncate">
+                          {pub.name}
+                        </p>
+                        <p className="text-[10px] text-[#A8A29E]">
+                          {pub.total_rounds} rounds
+                        </p>
+                      </div>
+                      {pub.credPct != null && (
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 rounded-md text-[10px] font-bold",
+                            pub.credPct >= 70
+                              ? "bg-[#0D9488]/15 text-[#0D9488]"
+                              : pub.credPct >= 40
+                              ? "bg-[#B8935A]/15 text-[#B8935A]"
+                              : "bg-[#C2724A]/15 text-[#C2724A]"
+                          )}
+                        >
+                          {pub.credPct}%
+                        </span>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Dot indicators */}
-          {heroRounds.length > 1 && (
-            <div className="flex items-center justify-center gap-1.5 mt-3">
-              {heroRounds.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setHeroIndex(i)}
-                  className={cn(
-                    "h-1.5 rounded-full transition-all",
-                    i === heroIndex
-                      ? "w-6 bg-[#C2724A]"
-                      : "w-1.5 bg-[#D6D3D1]"
-                  )}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* No active rounds fallback */}
-      {heroRounds.length === 0 && (
-        <section className="px-4 sm:px-6">
-          <div className="rounded-2xl border border-[#E7E5E4] bg-white p-8 text-center">
-            <p className="text-sm text-[#78716C]">No active rounds right now. Check back soon!</p>
-          </div>
-        </section>
-      )}
-
-      {/* Source Credibility Map promo */}
-      <section className="px-4 sm:px-6">
-        <Link href="/source-map">
-          <div className="flex items-center gap-4 rounded-2xl bg-white border border-[#E7E5E4] px-5 py-4 shadow-[0_4px_16px_rgba(41,37,36,0.03)] hover:bg-[#FAFAF9] transition-colors cursor-pointer">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0D9488]/10">
-              <Globe className="h-5 w-5 text-[#0D9488]" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-[#292524] leading-tight">
-                Source Credibility Map
-              </p>
-              <p className="text-xs text-[#78716C] mt-0.5">
-                Explore publisher reliability across sectors
-              </p>
-            </div>
-            <ChevronRight className="h-4 w-4 text-[#A8A29E] shrink-0" />
-          </div>
-        </Link>
-      </section>
-
-      {/* Feed Section */}
-      <section className="px-4 sm:px-6 space-y-6">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-widest">
-          For You
-        </h2>
-
-        {feedGroups.map(({ topic, rounds }) => (
-          <div key={topic} className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline text-lg font-semibold">
-                {TOPIC_LABELS[topic] ?? topic}
-              </h3>
-              <Link
-                href={`/topics?t=${topic}`}
-                className="text-xs text-primary font-medium"
-              >
-                See all
-              </Link>
+        {/* ═══════════════ FOR YOU SECTION ═══════════════ */}
+        {feedGroups.length > 0 && (
+          <section className="space-y-5">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-sm font-bold text-[#78716C] uppercase tracking-widest">
+                For You
+              </h2>
+              <span className="px-2 py-0.5 rounded-md bg-[#C2724A]/10 text-[9px] font-bold text-[#C2724A] uppercase tracking-wider">
+                Personalised
+              </span>
             </div>
 
-            <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-1">
-              {rounds.map((round) => {
-                const article = articleMap.get(round.article_id);
-                if (!article) return null;
-                return (
-                  <ArticleCard
-                    key={round.round_id}
-                    article={article}
-                    round={round}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        ))}
+            {feedGroups.map(({ topic, items }) => (
+              <div key={topic} className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-bold text-[#292524]">
+                    {TOPIC_LABELS[topic as keyof typeof TOPIC_LABELS] ?? topic}
+                  </h3>
+                  <Link
+                    href={`/articles?t=${topic}`}
+                    className="text-[11px] font-medium text-[#C2724A] hover:underline flex items-center gap-0.5"
+                  >
+                    See all <ChevronRight className="h-3 w-3" />
+                  </Link>
+                </div>
 
-        {/* Explore More */}
-        {exploreRounds.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="font-headline text-lg font-semibold">
-              Explore More
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {exploreRounds.map((round) => {
-                const article = articleMap.get(round.article_id);
-                if (!article) return null;
-                return (
-                  <ArticleCard
-                    key={round.round_id}
-                    article={article}
-                    round={round}
-                    wide
-                  />
-                );
-              })}
-            </div>
-          </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {items.slice(0, 4).map(({ round, article }) => (
+                    <FeedCard
+                      key={round.round_id}
+                      article={article}
+                      round={round}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
         )}
 
-        {/* All articles if no rounds */}
-        {activeRounds.length === 0 && articles.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="font-headline text-lg font-semibold">
+        {/* ═══════════════ ALL ARTICLES FALLBACK ═══════════════ */}
+        {feedGroups.length === 0 && articles.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-[#78716C] uppercase tracking-widest">
               Latest Articles
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {articles.slice(0, 10).map((article) => (
-                <Link key={article.article_id} href={`/article/${article.article_id}`}>
-                  <Card className="p-4 space-y-2 hover:bg-[#FAFAF9] transition-colors cursor-pointer border-[#E7E5E4] bg-white">
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {articles.slice(0, 8).map((article) => (
+                <Link
+                  key={article.article_id}
+                  href={`/article/${article.article_id}`}
+                  className="flex items-start gap-3 rounded-xl border border-[#E7E5E4] bg-white px-4 py-3.5 hover:bg-[#FAFAF9] transition-colors"
+                >
+                  <div className="flex-1 min-w-0 space-y-1.5">
                     <TopicChip topic={article.topic} />
-                    <p className="font-headline text-sm font-semibold leading-snug line-clamp-2">
+                    <p className="text-[13px] font-semibold text-[#292524] leading-snug line-clamp-2">
                       {article.headline}
                     </p>
-                  </Card>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-[#D6D3D1] shrink-0 mt-1" />
                 </Link>
               ))}
             </div>
-          </div>
+          </section>
         )}
-      </section>
+      </div>
     </div>
   );
 }
 
-function ArticleCard({
+/* ── Previous Rounds Panel (shown when no active rounds) ── */
+
+function PreviousRoundsPanel({
+  settledRounds,
+  articleMap,
+}: {
+  settledRounds: {
+    round_id: string;
+    article_id: string;
+    result: string | null;
+    total_credits_staked: number;
+    credible_credits: number;
+    not_credible_credits: number;
+    tallies: { credible: number; not_credible: number };
+  }[];
+  articleMap: Map<string, { article_id: string; headline: string; topic: string }>;
+}) {
+  if (settledRounds.length === 0) {
+    return (
+      <div className="rounded-2xl border border-[#E7E5E4] bg-white p-12 text-center">
+        <p className="text-sm text-[#78716C]">No active staking window right now. Check back soon!</p>
+      </div>
+    );
+  }
+
+  const recent = settledRounds.slice(0, 5);
+  const totalCreditsStaked = settledRounds.reduce((s, r) => s + r.total_credits_staked, 0);
+  const credibleWins = settledRounds.filter((r) => r.result === "credible").length;
+  const notCredibleWins = settledRounds.length - credibleWins;
+  const credibleWinPct = settledRounds.length > 0 ? Math.round((credibleWins / settledRounds.length) * 100) : 0;
+
+  return (
+    <div className="rounded-2xl border border-[#E7E5E4] bg-white overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+        <div className="flex items-center gap-2">
+          <BarChart3 className="h-4 w-4 text-[#C2724A]" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#78716C]">
+            Previous Rounds
+          </span>
+        </div>
+        <Link
+          href="/results"
+          className="text-[10px] font-medium text-[#C2724A] hover:underline flex items-center gap-0.5"
+        >
+          View all <ChevronRight className="h-3 w-3" />
+        </Link>
+      </div>
+
+      {/* Summary stats */}
+      <div className="grid grid-cols-3 gap-px bg-[#E7E5E4]">
+        <div className="bg-white px-4 py-3.5 text-center">
+          <p className="font-credit text-[10px] text-[#A8A29E] mb-0.5">Rounds Settled</p>
+          <p className="font-credit text-xl font-bold text-[#292524]">{settledRounds.length}</p>
+        </div>
+        <div className="bg-white px-4 py-3.5 text-center">
+          <p className="font-credit text-[10px] text-[#A8A29E] mb-0.5">Total Staked</p>
+          <p className="font-credit text-xl font-bold text-[#292524]">{totalCreditsStaked.toLocaleString()}</p>
+        </div>
+        <div className="bg-white px-4 py-3.5 text-center">
+          <p className="font-credit text-[10px] text-[#A8A29E] mb-0.5">Credible Rate</p>
+          <p className="font-credit text-xl font-bold text-[#0D9488]">{credibleWinPct}%</p>
+        </div>
+      </div>
+
+      {/* Outcome distribution bar */}
+      <div className="px-5 py-3 border-t border-[#E7E5E4]">
+        <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E] uppercase mb-2">
+          Outcome Distribution
+        </p>
+        <div className="flex rounded-lg overflow-hidden h-7">
+          {credibleWins > 0 && (
+            <div
+              className="flex items-center justify-center bg-[#0D9488] transition-all"
+              style={{ width: `${credibleWinPct}%` }}
+            >
+              {credibleWinPct >= 15 && (
+                <span className="text-[10px] font-bold text-white">{credibleWins} Credible</span>
+              )}
+            </div>
+          )}
+          {notCredibleWins > 0 && (
+            <div
+              className="flex items-center justify-center bg-[#C2724A] flex-1 transition-all"
+            >
+              {(100 - credibleWinPct) >= 15 && (
+                <span className="text-[10px] font-bold text-white">{notCredibleWins} Not Credible</span>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Recent settled rounds list */}
+      <div className="border-t border-[#E7E5E4]">
+        <div className="px-5 py-2.5 bg-[#FAFAF9]">
+          <p className="font-credit text-[10px] font-medium tracking-wider text-[#A8A29E] uppercase">
+            Recent Results
+          </p>
+        </div>
+        <div className="divide-y divide-[#F5F5F4]">
+          {recent.map((rnd) => {
+            const article = articleMap.get(rnd.article_id);
+            const total = rnd.tallies.credible + rnd.tallies.not_credible;
+            const credPct = total > 0 ? Math.round((rnd.tallies.credible / total) * 100) : 50;
+            const isCredible = rnd.result === "credible";
+
+            return (
+              <Link
+                key={rnd.round_id}
+                href={article ? `/article/${article.article_id}` : "/results"}
+                className="flex items-center gap-3 px-5 py-3 hover:bg-[#FAFAF9] transition-colors"
+              >
+                {/* Result icon */}
+                <div className={cn(
+                  "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
+                  isCredible ? "bg-[#0D9488]/10" : "bg-[#C2724A]/10"
+                )}>
+                  {isCredible ? (
+                    <CheckCircle2 className="h-4 w-4 text-[#0D9488]" />
+                  ) : (
+                    <XCircle className="h-4 w-4 text-[#C2724A]" />
+                  )}
+                </div>
+
+                {/* Article info */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-[12px] font-semibold text-[#292524] leading-snug line-clamp-1">
+                    {article?.headline ?? `Round #${rnd.round_id.slice(0, 6)}`}
+                  </p>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className={cn(
+                      "text-[10px] font-semibold",
+                      isCredible ? "text-[#0D9488]" : "text-[#C2724A]"
+                    )}>
+                      {isCredible ? "Credible" : "Not Credible"}
+                    </span>
+                    <span className="text-[10px] text-[#A8A29E]">
+                      {rnd.total_credits_staked.toLocaleString()} credits
+                    </span>
+                  </div>
+                </div>
+
+                {/* Vote split mini bar */}
+                <div className="w-16 shrink-0">
+                  <div className="flex rounded-full overflow-hidden h-1.5">
+                    <div className="bg-[#0D9488]" style={{ width: `${credPct}%` }} />
+                    <div className="bg-[#C2724A] flex-1" />
+                  </div>
+                  <p className="text-[9px] text-[#A8A29E] text-center mt-0.5">{credPct}–{100 - credPct}</p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Feed Card ── */
+
+function FeedCard({
   article,
   round,
-  wide,
 }: {
   article: { article_id: string; headline: string; topic: Topic };
   round: {
@@ -432,41 +616,121 @@ function ArticleCard({
     closes_at: string;
     total_credits_staked: number;
     status: string;
-    tallies: {
-      credible: number;
-      mostly_credible: number;
-      misleading: number;
-      not_credible: number;
-      satire: number;
-    };
+    tallies: { credible: number; not_credible: number };
   };
-  wide?: boolean;
 }) {
+  const total = round.tallies.credible + round.tallies.not_credible;
+  const credPct = total > 0 ? Math.round((round.tallies.credible / total) * 100) : 50;
+  const timeLeft = getTimeLeftStr(round.closes_at);
+
   return (
-    <Link href={`/article/${article.article_id}`}>
-      <Card
-        className={cn(
-          "p-4 space-y-2.5 hover:bg-[#FAFAF9] transition-colors cursor-pointer border-[#E7E5E4] bg-white",
-          wide ? "w-full" : "w-[280px] shrink-0"
-        )}
-      >
+    <Link
+      href={`/article/${article.article_id}`}
+      className="rounded-xl border border-[#E7E5E4] bg-white hover:border-[#D6D3D1] hover:shadow-sm transition-all overflow-hidden"
+    >
+      <div className="px-4 py-3.5 space-y-2.5">
+        {/* Top badges */}
         <div className="flex items-center gap-2">
-          <TopicChip topic={article.topic} />
+          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-[#C2724A]/10 text-[#C2724A]">
+            {article.topic}
+          </span>
           {round.status === "open" && (
-            <span className="px-2 py-0.5 rounded-full border border-[#C2724A]/30 text-[10px] font-semibold text-[#C2724A]">
-              OPEN
+            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[#0D9488]/10 text-[#0D9488]">
+              <span className="w-1 h-1 rounded-full bg-[#0D9488]" />
+              LIVE
             </span>
           )}
+          <span className="ml-auto flex items-center gap-1 text-[10px] text-[#A8A29E]">
+            <Clock className="h-2.5 w-2.5" />
+            {timeLeft}
+          </span>
         </div>
-        <p className="font-headline text-sm font-semibold leading-snug line-clamp-2">
+
+        {/* Headline */}
+        <p className="text-[13px] font-semibold text-[#292524] leading-snug line-clamp-2">
           {article.headline}
         </p>
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <CountdownTimer closesAt={round.closes_at} />
-          <CreditDisplay amount={round.total_credits_staked} size="sm" />
+
+        {/* Credits */}
+        <div className="flex items-center justify-between text-[10px] text-[#A8A29E]">
+          <span className="flex items-center gap-1">
+            <Coins className="h-2.5 w-2.5 text-[#B8935A]" />
+            {round.total_credits_staked.toLocaleString()} credits
+          </span>
         </div>
-        <OddsBar tallies={round.tallies} showLabels={false} />
-      </Card>
+      </div>
+
+      {/* Bottom odds bar */}
+      <div className="flex h-1">
+        <div className="bg-[#0D9488] transition-all" style={{ width: `${credPct}%` }} />
+        <div className="bg-[#C2724A] flex-1 transition-all" />
+      </div>
     </Link>
   );
+}
+
+/* ── Hero Top Bar (time-aware) ── */
+
+function HeroTopBar({ roundId, closesAt }: { roundId: string; closesAt: string }) {
+  const [expired, setExpired] = useState(() => new Date(closesAt).getTime() <= Date.now());
+
+  useEffect(() => {
+    if (expired) return;
+    const interval = setInterval(() => {
+      if (new Date(closesAt).getTime() <= Date.now()) {
+        setExpired(true);
+        clearInterval(interval);
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [closesAt, expired]);
+
+  if (expired) {
+    return (
+      <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
+        <div className="flex items-center gap-2.5">
+          <span className="flex items-center gap-1.5 text-[11px] font-bold text-white/40 uppercase tracking-wider">
+            <span className="w-1.5 h-1.5 rounded-full bg-white/30" />
+            Staking Window Closing
+          </span>
+          <span className="text-[11px] text-white/40">
+            Window #{roundId.slice(0, 6)}
+          </span>
+        </div>
+        <span className="text-[11px] font-bold text-[#C2724A] uppercase tracking-wider">
+          Settling…
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
+      <div className="flex items-center gap-2.5">
+        <span className="flex items-center gap-1.5 text-[11px] font-bold text-[#0D9488] uppercase tracking-wider">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488] animate-pulse" />
+          Staking Window Active
+        </span>
+        <span className="text-[11px] text-white/40">
+          Window #{roundId.slice(0, 6)}
+        </span>
+      </div>
+      <div className="flex items-center gap-2 text-[11px] text-white/50">
+        <span>CLOSES IN</span>
+        <CountdownTimer closesAt={closesAt} className="font-mono text-lg font-bold text-[#C2724A]" />
+      </div>
+    </div>
+  );
+}
+
+/* ── Helpers ── */
+
+function getTimeLeftStr(closesAt: string): string {
+  const diff = new Date(closesAt).getTime() - Date.now();
+  if (diff <= 0) return "Settling…";
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  if (h > 0) return `${h}h ${m}m left`;
+  if (m > 0) return `${m}m left`;
+  return "< 1m left";
 }

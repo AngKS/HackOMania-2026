@@ -12,6 +12,7 @@ def get_all_articles(
     source: str | None = None,
     max_length: int | None = None,
     topic: str | None = None,
+    search: str | None = None,
 ) -> list[Article]:
     """Fetch deduplicated articles with optional filtering.
 
@@ -32,6 +33,17 @@ def get_all_articles(
     if topic is not None:
         clauses.append("has(tags, {topic:String})")
         parameters["topic"] = topic
+
+    if search is not None:
+        clauses.append(
+            "("
+            "headline ILIKE {search:String} OR "
+            "article_text ILIKE {search:String} OR "
+            "source ILIKE {search:String} OR "
+            "arrayExists(t -> t ILIKE {search:String}, tags)"
+            ")"
+        )
+        parameters["search"] = f"%{search}%"
 
     where = " AND ".join(clauses)
     query = "SELECT * FROM articles FINAL"
@@ -122,10 +134,10 @@ def _get_credibility(client: Client, article_id: UUID) -> dict:
 
 
 def get_round_for_article(client: Client, article_id: UUID) -> dict | None:
-    """Return the latest round for an article, with odds."""
+    """Return the latest open round for an article, with odds."""
     result = client.query(
         "SELECT * FROM rounds FINAL "
-        "WHERE article_id = {id:UUID} "
+        "WHERE article_id = {id:UUID} AND status = 'open' "
         "ORDER BY created_at DESC LIMIT 1",
         parameters={"id": str(article_id)},
     )

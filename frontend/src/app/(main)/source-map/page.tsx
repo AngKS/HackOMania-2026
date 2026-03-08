@@ -1,17 +1,31 @@
 "use client";
 
 import { useState, useRef, useCallback, useMemo } from "react";
-import { Search, X, ChevronRight } from "lucide-react";
+import { Search, X, ChevronRight, Loader2 } from "lucide-react";
+import { useSources } from "@/lib/queries";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Data: publishers per sector with credibility scores (0–100)
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Types ────────────────────────────────────────────────────────────────────
+
+type BackendSource = {
+  source_id: string;
+  name: string;
+  domain: string;
+  logo_url: string | null;
+  is_credible: number; // UInt8: 0 or 1
+  community_credibility_pct: number | null;
+  total_rounds: number;
+  correctly_voted_rounds: number;
+};
 
 type BubbleData = {
   id: string;
   name: string;
-  score: number;   // 0–100
+  domain: string;
+  score: number; // 0–100
   color: string;
+  totalRounds: number;
+  correctRounds: number;
+  isCredible: boolean;
 };
 
 type SectorDef = {
@@ -20,128 +34,63 @@ type SectorDef = {
   bubbles: BubbleData[];
 };
 
-// Color by credibility tier
+// ── Color by credibility tier ────────────────────────────────────────────────
+
 function credColor(score: number): string {
   if (score >= 70) return "#0D9488"; // teal  — high
   if (score >= 40) return "#B8935A"; // amber — mid
   return "#C2724A";                  // coral — low
 }
 
-const SECTORS: SectorDef[] = [
-  {
-    id: "technology",
-    label: "Technology & Science",
-    bubbles: [
-      { id: "reuters", name: "Reuters",  score: 94, color: credColor(94) },
-      { id: "ap",      name: "AP News",  score: 91, color: credColor(91) },
-      { id: "bbc",     name: "BBC",      score: 88, color: credColor(88) },
-      { id: "verge",   name: "Verge",    score: 85, color: credColor(85) },
-      { id: "wired",   name: "Wired",    score: 82, color: credColor(82) },
-      { id: "sciam",   name: "Sci.Am",   score: 86, color: credColor(86) },
-      { id: "ars",     name: "Ars Tech", score: 89, color: credColor(89) },
-      { id: "mit",     name: "MIT TR",   score: 87, color: credColor(87) },
-      { id: "zdnet",   name: "ZDNet",    score: 79, color: credColor(79) },
-      { id: "nat",     name: "Nature",   score: 90, color: credColor(90) },
-      { id: "cnet",    name: "CNET",     score: 51, color: credColor(51) },
-      { id: "giz",     name: "Gizmodo",  score: 62, color: credColor(62) },
-      { id: "tnw",     name: "TNW",      score: 46, color: credColor(46) },
-      { id: "npr",     name: "NPR",      score: 43, color: credColor(43) },
-      { id: "tc",      name: "TechCr",   score: 38, color: credColor(38) },
-      { id: "engd",    name: "Engadget", score: 35, color: credColor(35) },
-    ],
-  },
-  {
-    id: "politics",
-    label: "Politics & Opinion",
-    bubbles: [
-      { id: "guard",  name: "Guardian",      score: 77, color: credColor(77) },
-      { id: "alj",    name: "Al Jazeera",    score: 71, color: credColor(71) },
-      { id: "scmp",   name: "SCMP",          score: 67, color: credColor(67) },
-      { id: "cnn",    name: "CNN",           score: 41, color: credColor(41) },
-      { id: "st",     name: "Straits Times", score: 29, color: credColor(29) },
-      { id: "pol",    name: "Politico",      score: 33, color: credColor(33) },
-      { id: "msn",    name: "MSN",           score: 39, color: credColor(39) },
-      { id: "fox",    name: "Fox",           score: 22, color: credColor(22) },
-      { id: "rt",     name: "RT",            score: 18, color: credColor(18) },
-    ],
-  },
-  {
-    id: "finance",
-    label: "Business & Finance",
-    bubbles: [
-      { id: "bloom",  name: "Bloomberg", score: 91, color: credColor(91) },
-      { id: "ft",     name: "FT",        score: 88, color: credColor(88) },
-      { id: "forbes", name: "Forbes",    score: 82, color: credColor(82) },
-      { id: "nik",    name: "Nikkei",    score: 72, color: credColor(72) },
-      { id: "cnbc",   name: "CNBC",      score: 44, color: credColor(44) },
-      { id: "inc",    name: "Inc.",       score: 46, color: credColor(46) },
-      { id: "wsj",    name: "WSJ",       score: 48, color: credColor(48) },
-    ],
-  },
-  {
-    id: "health",
-    label: "Health & Wellness",
-    bubbles: [
-      { id: "nih",    name: "NIH",       score: 95, color: credColor(95) },
-      { id: "lancet", name: "Lancet",    score: 93, color: credColor(93) },
-      { id: "who",    name: "WHO",       score: 92, color: credColor(92) },
-      { id: "nejm",   name: "NEJM",      score: 91, color: credColor(91) },
-      { id: "mayo",   name: "Mayo",      score: 90, color: credColor(90) },
-      { id: "cdc",    name: "CDC",       score: 88, color: credColor(88) },
-      { id: "mnt",    name: "MedNews",   score: 58, color: credColor(58) },
-      { id: "webmd",  name: "WebMD",     score: 52, color: credColor(52) },
-      { id: "hline",  name: "Hlthline",  score: 31, color: credColor(31) },
-      { id: "droz",   name: "Dr. Oz",    score: 27, color: credColor(27) },
-    ],
-  },
-  {
-    id: "entertainment",
-    label: "Entertainment",
-    bubbles: [
-      { id: "variety", name: "Variety",  score: 84, color: credColor(84) },
-      { id: "ew",      name: "Ent.Wkly", score: 78, color: credColor(78) },
-      { id: "ign",     name: "IGN",      score: 76, color: credColor(76) },
-      { id: "av",      name: "AV Club",  score: 74, color: credColor(74) },
-      { id: "ds",      name: "DeadSpin", score: 79, color: credColor(79) },
-      { id: "people",  name: "People",   score: 68, color: credColor(68) },
-      { id: "vultr",   name: "Vulture",  score: 63, color: credColor(63) },
-      { id: "thr",     name: "THR",      score: 55, color: credColor(55) },
-      { id: "pchfk",   name: "Pitchfork",score: 32, color: credColor(32) },
-      { id: "eexcl",   name: "E!",       score: 25, color: credColor(25) },
-      { id: "tmz",     name: "TMZ",      score: 12, color: credColor(12) },
-      { id: "buzz",    name: "BuzzFeed", score: 19, color: credColor(19) },
-    ],
-  },
-  {
-    id: "lifestyle",
-    label: "Lifestyle",
-    bubbles: [
-      { id: "harpers", name: "H.Bazaar", score: 83, color: credColor(83) },
-      { id: "vogue",   name: "Vogue",    score: 81, color: credColor(81) },
-      { id: "elle",    name: "Elle",     score: 77, color: credColor(77) },
-      { id: "instyle", name: "InStyle",  score: 85, color: credColor(85) },
-      { id: "cosmo",   name: "Cosmo",    score: 69, color: credColor(69) },
-      { id: "gq",      name: "GQ",       score: 43, color: credColor(43) },
-      { id: "tatler",  name: "Tatler",   score: 42, color: credColor(42) },
-      { id: "esquire", name: "Esquire",  score: 49, color: credColor(49) },
-    ],
-  },
-  {
-    id: "environment",
-    label: "Environment",
-    bubbles: [
-      { id: "natgeo",  name: "Nat. Geo",  score: 89, color: credColor(89) },
-      { id: "esci",    name: "Earth Sci", score: 84, color: credColor(84) },
-      { id: "cnnclm",  name: "CNN Clim.", score: 76, color: credColor(76) },
-      { id: "grpce",   name: "Greenpeace",score: 47, color: credColor(47) },
-      { id: "dmail",   name: "D.Mail",    score: 38, color: credColor(38) },
-    ],
-  },
-];
+// ── Sector background tints ──────────────────────────────────────────────────
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Circle packing: force-based separation that fills the bounding box
-// ─────────────────────────────────────────────────────────────────────────────
+const SECTOR_BG: Record<string, string> = {
+  high:     "#F0FAFA",
+  mid:      "#FFFBF0",
+  low:      "#FEF9F5",
+  unrated:  "#F5F5F4",
+};
+
+// ── Transform backend sources into sectors ───────────────────────────────────
+
+function buildSectors(sources: BackendSource[]): SectorDef[] {
+  const toBubble = (s: BackendSource): BubbleData => {
+    const score = s.community_credibility_pct != null
+      ? Math.round(s.community_credibility_pct)
+      : (s.total_rounds > 0
+        ? Math.round((s.correctly_voted_rounds / s.total_rounds) * 100)
+        : -1); // -1 = unrated
+
+    return {
+      id: s.source_id,
+      name: s.name,
+      domain: s.domain,
+      score: score >= 0 ? score : 0,
+      color: score >= 0 ? credColor(score) : "#A8A29E",
+      totalRounds: s.total_rounds,
+      correctRounds: s.correctly_voted_rounds,
+      isCredible: Boolean(s.is_credible),
+    };
+  };
+
+  const bubbles = sources.map(toBubble);
+
+  // Group into credibility tiers
+  const high = bubbles.filter((b) => b.totalRounds > 0 && b.score >= 70);
+  const mid = bubbles.filter((b) => b.totalRounds > 0 && b.score >= 40 && b.score < 70);
+  const low = bubbles.filter((b) => b.totalRounds > 0 && b.score < 40);
+  const unrated = bubbles.filter((b) => b.totalRounds === 0);
+
+  const sectors: SectorDef[] = [];
+  if (high.length > 0) sectors.push({ id: "high", label: "High Credibility (70%+)", bubbles: high });
+  if (mid.length > 0) sectors.push({ id: "mid", label: "Mid Credibility (40–69%)", bubbles: mid });
+  if (low.length > 0) sectors.push({ id: "low", label: "Low Credibility (<40%)", bubbles: low });
+  if (unrated.length > 0) sectors.push({ id: "unrated", label: "Not Yet Rated", bubbles: unrated });
+
+  return sectors;
+}
+
+// ── Circle packing ───────────────────────────────────────────────────────────
 
 type PackedCircle = BubbleData & { cx: number; cy: number; r: number };
 
@@ -156,25 +105,16 @@ function packCircles(
   if (n === 0) return [];
 
   const availH = H - labelH;
-
-  // Score → radius weight (area proportional to score)
-  // Min score maps to minR, max to maxR
   const scores = bubbles.map((b) => Math.max(b.score, 10));
-  const totalArea = W * availH * 0.82; // target fill ~82% of area
-  const sumSqScores = scores.reduce((s, sc) => s + sc, 0);
-  // radius = k * sqrt(score), k chosen so total area = target
-  // sum(pi * (k*sqrt(sc))^2) = totalArea => k^2 * pi * sumScores = totalArea
+  const totalArea = W * availH * 0.82;
   const sumScores = scores.reduce((s, sc) => s + sc, 0);
   const k = Math.sqrt(totalArea / (Math.PI * sumScores));
 
   const radii = scores.map((sc) => Math.max(k * Math.sqrt(sc), padding + 2));
-
-  // Clamp radii so no single bubble exceeds ~55% of min dimension
   const maxAllowed = Math.min(W, availH) * 0.52;
   const scale = Math.min(1, maxAllowed / Math.max(...radii));
   const r = radii.map((ri) => ri * scale);
 
-  // Initial positions: grid-ish seeded layout
   const cx = new Float64Array(n);
   const cy = new Float64Array(n);
   const cols = Math.ceil(Math.sqrt(n * (W / availH)));
@@ -186,15 +126,12 @@ function packCircles(
     cy[i] = labelH + (row + 0.5) * (availH / rows);
   }
 
-  // Force simulation: push apart overlapping circles, pull toward center
   const ITERS = 600;
   const cx0 = W / 2;
   const cy0 = labelH + availH / 2;
 
   for (let iter = 0; iter < ITERS; iter++) {
-    const strength = 1 - iter / ITERS; // damping
-
-    // Separation forces
+    const strength = 1 - iter / ITERS;
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
         const dx = cx[j] - cx[i];
@@ -210,76 +147,53 @@ function packCircles(
         }
       }
     }
-
-    // Gravity toward center (weak)
     const gravStrength = 0.008;
     for (let i = 0; i < n; i++) {
       cx[i] += (cx0 - cx[i]) * gravStrength;
       cy[i] += (cy0 - cy[i]) * gravStrength;
     }
-
-    // Boundary containment
     for (let i = 0; i < n; i++) {
       cx[i] = Math.max(r[i] + padding, Math.min(W - r[i] - padding, cx[i]));
       cy[i] = Math.max(labelH + r[i] + padding, Math.min(H - r[i] - padding, cy[i]));
     }
   }
 
-  return bubbles.map((b, i) => ({
-    ...b,
-    cx: cx[i],
-    cy: cy[i],
-    r: r[i],
-  }));
+  return bubbles.map((b, i) => ({ ...b, cx: cx[i], cy: cy[i], r: r[i] }));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Precompute layouts once (they're deterministic)
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Compute sector viewbox dimensions based on bubble count ──────────────────
 
-// Design viewbox dimensions per sector
-const SECTOR_DIMS: Record<string, { w: number; h: number }> = {
-  technology:    { w: 300, h: 360 },
-  politics:      { w: 200, h: 290 },
-  finance:       { w: 200, h: 200 },
-  health:        { w: 260, h: 280 },
-  entertainment: { w: 260, h: 280 },
-  lifestyle:     { w: 300, h: 220 },
-  environment:   { w: 200, h: 220 },
-};
+function sectorDims(count: number): { w: number; h: number } {
+  if (count >= 12) return { w: 300, h: 360 };
+  if (count >= 8) return { w: 280, h: 300 };
+  if (count >= 5) return { w: 260, h: 260 };
+  if (count >= 3) return { w: 220, h: 220 };
+  return { w: 200, h: 200 };
+}
 
-const PACKED: Record<string, PackedCircle[]> = Object.fromEntries(
-  SECTORS.map((s) => {
-    const { w, h } = SECTOR_DIMS[s.id] ?? { w: 240, h: 240 };
-    return [s.id, packCircles(s.bubbles, w, h, 16, 3)];
-  })
-);
-
-// ─────────────────────────────────────────────────────────────────────────────
-// BubbleSVG component
-// ─────────────────────────────────────────────────────────────────────────────
+// ── BubbleSVG component ──────────────────────────────────────────────────────
 
 function BubbleSVG({
   sector,
+  packed,
+  dims,
   highlightId,
   onBubbleClick,
 }: {
   sector: SectorDef;
+  packed: PackedCircle[];
+  dims: { w: number; h: number };
   highlightId: string | null;
   onBubbleClick: (id: string, name: string) => void;
 }) {
-  const { w, h } = SECTOR_DIMS[sector.id] ?? { w: 240, h: 240 };
-  const circles = PACKED[sector.id];
-
   return (
     <svg
       width="100%"
       height="100%"
-      viewBox={`0 0 ${w} ${h}`}
+      viewBox={`0 0 ${dims.w} ${dims.h}`}
       preserveAspectRatio="xMidYMid meet"
       className="block"
     >
-      {/* Sector label */}
       <text
         x={6}
         y={11}
@@ -293,11 +207,10 @@ function BubbleSVG({
         {sector.label.toUpperCase()}
       </text>
 
-      {circles.map((c) => {
+      {packed.map((c) => {
         const isHighlighted = highlightId === c.id;
         const isDimmed = highlightId !== null && !isHighlighted;
 
-        // Font sizes scaled to bubble radius
         const nameFontSize =
           c.r >= 50 ? 13
           : c.r >= 38 ? 11
@@ -306,10 +219,11 @@ function BubbleSVG({
           : 7;
         const scoreFontSize = Math.max(nameFontSize - 1, 6);
 
-        // Wrap long names across two lines if radius is large enough
-        const words = c.name.split(" ");
+        // Truncate long names
+        const displayName = c.name.length > 14 ? c.name.slice(0, 13) + "." : c.name;
+        const words = displayName.split(" ");
         const twoLine = words.length > 1 && c.r >= 26;
-        const line1 = twoLine ? words[0] : c.name;
+        const line1 = twoLine ? words[0] : displayName;
         const line2 = twoLine ? words.slice(1).join(" ") : null;
 
         const lineGap = nameFontSize * 1.15;
@@ -327,7 +241,6 @@ function BubbleSVG({
             className="cursor-pointer"
             style={{ opacity: isDimmed ? 0.35 : 1 }}
           >
-            {/* Glow ring on highlight */}
             {isHighlighted && (
               <circle
                 cx={c.cx}
@@ -340,7 +253,6 @@ function BubbleSVG({
                 strokeDasharray="5 3"
               />
             )}
-            {/* Main bubble */}
             <circle
               cx={c.cx}
               cy={c.cy}
@@ -349,7 +261,6 @@ function BubbleSVG({
               stroke={isHighlighted ? "#fff" : "rgba(255,255,255,0.15)"}
               strokeWidth={isHighlighted ? 2 : 1}
             />
-            {/* Name */}
             <text
               x={c.cx}
               y={nameY}
@@ -378,7 +289,6 @@ function BubbleSVG({
                 {line2}
               </text>
             )}
-            {/* Score */}
             <text
               x={c.cx}
               y={scoreY}
@@ -390,8 +300,12 @@ function BubbleSVG({
               fontFamily="JetBrains Mono, monospace"
               style={{ pointerEvents: "none", userSelect: "none" }}
             >
-              {c.score}%
+              {c.totalRounds > 0 ? `${c.score}%` : "N/A"}
             </text>
+            {/* Tooltip for small bubbles */}
+            {c.r < 20 && (
+              <title>{`${c.name} — ${c.totalRounds > 0 ? `${c.score}%` : "Not rated"} (${c.totalRounds} rounds)`}</title>
+            )}
           </g>
         );
       })}
@@ -399,27 +313,40 @@ function BubbleSVG({
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Main page
-// ─────────────────────────────────────────────────────────────────────────────
+// ── Main page ────────────────────────────────────────────────────────────────
 
 export default function SourceMapPage() {
+  const { data: rawSources, isLoading, error } = useSources();
   const [search, setSearch] = useState("");
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const sectorRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
+  const sectors = useMemo(
+    () => buildSectors((rawSources as BackendSource[]) ?? []),
+    [rawSources],
+  );
+
+  const packedSectors = useMemo(() => {
+    const map: Record<string, { packed: PackedCircle[]; dims: { w: number; h: number } }> = {};
+    for (const s of sectors) {
+      const dims = sectorDims(s.bubbles.length);
+      map[s.id] = { packed: packCircles(s.bubbles, dims.w, dims.h, 16, 3), dims };
+    }
+    return map;
+  }, [sectors]);
+
   const allBubbles = useMemo(
     () =>
-      SECTORS.flatMap((s) =>
+      sectors.flatMap((s) =>
         s.bubbles.map((b) => ({ ...b, sectorId: s.id, sectorLabel: s.label }))
       ),
-    []
+    [sectors],
   );
 
   const searchTerm = search.trim().toLowerCase();
 
   const sectorResults = searchTerm
-    ? SECTORS.filter((s) => s.label.toLowerCase().includes(searchTerm))
+    ? sectors.filter((s) => s.label.toLowerCase().includes(searchTerm))
     : [];
 
   const bubbleResults = searchTerm
@@ -427,7 +354,7 @@ export default function SourceMapPage() {
         .filter(
           (b) =>
             b.name.toLowerCase().includes(searchTerm) ||
-            b.sectorLabel.toLowerCase().includes(searchTerm)
+            b.domain.toLowerCase().includes(searchTerm)
         )
         .slice(0, 8)
     : [];
@@ -450,15 +377,39 @@ export default function SourceMapPage() {
     setSearch("");
   }, []);
 
-  const handleBubbleClick = useCallback((id: string, name: string) => {
+  const handleBubbleClick = useCallback((id: string, _name: string) => {
     setHighlightId((prev) => (prev === id ? null : id));
   }, []);
 
-  const byId = Object.fromEntries(SECTORS.map((s) => [s.id, s]));
+  if (isLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#FAFAF9]">
+        <Loader2 className="h-6 w-6 animate-spin text-[#A8A29E]" />
+      </div>
+    );
+  }
+
+  if (error || !rawSources) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#FAFAF9] gap-2">
+        <p className="text-sm text-[#78716C]">Failed to load sources</p>
+        <p className="text-xs text-[#A8A29E]">{error?.message ?? "No data"}</p>
+      </div>
+    );
+  }
+
+  if (sectors.length === 0) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#FAFAF9] gap-2">
+        <p className="text-sm text-[#78716C]">No sources found</p>
+        <p className="text-xs text-[#A8A29E]">Sources will appear here once articles are added</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#FAFAF9]">
-      {/* ── Header ── */}
+      {/* Header */}
       <header className="sticky top-0 z-30 bg-[#FAFAF9] border-b border-[#E7E5E4] px-4 py-3">
         <div className="flex items-center gap-3 mb-2">
           <div className="flex-1">
@@ -466,7 +417,7 @@ export default function SourceMapPage() {
               Source Credibility Map
             </h1>
             <p className="text-[10px] text-[#A8A29E]">
-              Bubble size = credibility score
+              Bubble size = community credibility score
             </p>
           </div>
           <div className="relative w-[160px]">
@@ -474,7 +425,7 @@ export default function SourceMapPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search…"
+              placeholder="Search..."
               className="w-full rounded-lg bg-white border border-[#E7E5E4] pl-8 pr-7 py-1.5 text-xs text-[#292524] placeholder:text-[#A8A29E] focus:border-[#C2724A] focus:outline-none"
             />
             {search && (
@@ -494,7 +445,7 @@ export default function SourceMapPage() {
             {sectorResults.length > 0 && (
               <>
                 <p className="px-3 py-1.5 text-[9px] font-bold tracking-widest text-[#A8A29E] bg-[#F9F8F7]">
-                  SECTORS
+                  TIERS
                 </p>
                 {sectorResults.map((s) => (
                   <button
@@ -513,7 +464,7 @@ export default function SourceMapPage() {
             {bubbleResults.length > 0 && (
               <>
                 <p className="px-3 py-1.5 text-[9px] font-bold tracking-widest text-[#A8A29E] bg-[#F9F8F7]">
-                  PUBLISHERS
+                  SOURCES
                 </p>
                 {bubbleResults.map((b) => (
                   <button
@@ -525,14 +476,14 @@ export default function SourceMapPage() {
                       className="h-7 w-7 rounded-full shrink-0 flex items-center justify-center text-white text-[9px] font-bold"
                       style={{ backgroundColor: b.color }}
                     >
-                      {b.score}
+                      {b.totalRounds > 0 ? b.score : "?"}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-[#292524] truncate">
                         {b.name}
                       </p>
                       <p className="text-[10px] text-[#A8A29E]">
-                        {b.sectorLabel}
+                        {b.domain} · {b.totalRounds > 0 ? `${b.score}% credibility` : "Not yet rated"}
                       </p>
                     </div>
                     <ChevronRight className="h-3.5 w-3.5 text-[#A8A29E] shrink-0" />
@@ -549,93 +500,68 @@ export default function SourceMapPage() {
         )}
       </header>
 
-      {/* ── Subtitle ── */}
+      {/* Subtitle */}
       <p className="px-4 pt-2 pb-1 text-[10px] text-[#78716C]">
-        Publishers grouped by sector · Larger bubbles = higher credibility
+        Sources grouped by community credibility tier · Larger bubbles = higher score · {allBubbles.length} sources
       </p>
 
-      {/* ── Canvas ── */}
+      {/* Canvas */}
       <div className="flex-1 pb-24 overflow-y-auto">
         <div className="w-full px-2 space-y-2" style={{ maxWidth: 480, margin: "0 auto" }}>
-
-          {/* Row 0: Technology(wide) | Politics(narrow) */}
-          <div className="flex gap-1.5">
-            <div
-              ref={(el) => { sectorRefs.current.technology = el; }}
-              className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#F0FAFA]"
-              style={{ flex: "300 0 0%", aspectRatio: "300 / 360" }}
-            >
-              <BubbleSVG sector={byId.technology} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
-            </div>
-            <div className="flex flex-col gap-1.5" style={{ flex: "200 0 0%" }}>
-              <div
-                ref={(el) => { sectorRefs.current.politics = el; }}
-                className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FEF9F5]"
-                style={{ aspectRatio: "200 / 290" }}
-              >
-                <BubbleSVG sector={byId.politics} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
+          {/* Render sector pairs in rows */}
+          {(() => {
+            const rows: SectorDef[][] = [];
+            for (let i = 0; i < sectors.length; i += 2) {
+              rows.push(sectors.slice(i, i + 2));
+            }
+            return rows.map((row, ri) => (
+              <div key={ri} className="flex gap-1.5">
+                {row.map((sector) => {
+                  const { packed, dims } = packedSectors[sector.id];
+                  return (
+                    <div
+                      key={sector.id}
+                      ref={(el) => { sectorRefs.current[sector.id] = el; }}
+                      className="rounded-xl overflow-hidden border border-[#E7E5E4]"
+                      style={{
+                        flex: `${dims.w} 0 0%`,
+                        aspectRatio: `${dims.w} / ${dims.h}`,
+                        background: SECTOR_BG[sector.id] ?? "#F5F5F4",
+                      }}
+                    >
+                      <BubbleSVG
+                        sector={sector}
+                        packed={packed}
+                        dims={dims}
+                        highlightId={highlightId}
+                        onBubbleClick={handleBubbleClick}
+                      />
+                    </div>
+                  );
+                })}
               </div>
-              <div
-                ref={(el) => { sectorRefs.current.finance = el; }}
-                className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFBF0]"
-                style={{ aspectRatio: "200 / 200" }}
-              >
-                <BubbleSVG sector={byId.finance} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
-              </div>
-            </div>
-          </div>
+            ));
+          })()}
 
-          {/* Row 1: Health | Entertainment */}
-          <div className="flex gap-1.5">
-            <div
-              ref={(el) => { sectorRefs.current.health = el; }}
-              className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#F0FAFA]"
-              style={{ flex: "260 0 0%", aspectRatio: "260 / 280" }}
-            >
-              <BubbleSVG sector={byId.health} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
-            </div>
-            <div
-              ref={(el) => { sectorRefs.current.entertainment = el; }}
-              className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FEF9F5]"
-              style={{ flex: "260 0 0%", aspectRatio: "260 / 280" }}
-            >
-              <BubbleSVG sector={byId.entertainment} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
-            </div>
-          </div>
-
-          {/* Row 2: Lifestyle | Environment */}
-          <div className="flex gap-1.5">
-            <div
-              ref={(el) => { sectorRefs.current.lifestyle = el; }}
-              className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#FFFBF0]"
-              style={{ flex: "300 0 0%", aspectRatio: "300 / 220" }}
-            >
-              <BubbleSVG sector={byId.lifestyle} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
-            </div>
-            <div
-              ref={(el) => { sectorRefs.current.environment = el; }}
-              className="rounded-xl overflow-hidden border border-[#E7E5E4] bg-[#F0FAFA]"
-              style={{ flex: "200 0 0%", aspectRatio: "200 / 220" }}
-            >
-              <BubbleSVG sector={byId.environment} highlightId={highlightId} onBubbleClick={handleBubbleClick} />
-            </div>
-          </div>
-
-          {/* ── Legend ── */}
+          {/* Legend */}
           <div className="rounded-xl border border-[#E7E5E4] bg-white px-4 py-3 space-y-2">
             <p className="text-[10px] font-bold text-[#292524]">Legend</p>
             <div className="flex items-center gap-5 flex-wrap">
               <div className="flex items-center gap-2">
                 <div className="h-3.5 w-3.5 rounded-full bg-[#0D9488]" />
-                <span className="text-[11px] text-[#78716C]">High ≥70%</span>
+                <span className="text-[11px] text-[#78716C]">High &ge;70%</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-3.5 w-3.5 rounded-full bg-[#B8935A]" />
-                <span className="text-[11px] text-[#78716C]">Mid 40–69%</span>
+                <span className="text-[11px] text-[#78716C]">Mid 40-69%</span>
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-3.5 w-3.5 rounded-full bg-[#C2724A]" />
                 <span className="text-[11px] text-[#78716C]">Low &lt;40%</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="h-3.5 w-3.5 rounded-full bg-[#A8A29E]" />
+                <span className="text-[11px] text-[#78716C]">Not rated</span>
               </div>
             </div>
             <div className="flex items-end gap-2 pt-0.5">

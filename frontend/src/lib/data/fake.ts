@@ -429,7 +429,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 4250,
     credible_credits: 2800,
     not_credible_credits: 1450,
-    tallies: { credible: 1800, mostly_credible: 1000, misleading: 650, not_credible: 500, satire: 300 },
+    tallies: { credible: 2800, not_credible: 1450 },
   },
   {
     round_id: "r2000000-0000-0000-0000-000000000002",
@@ -441,7 +441,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 3100,
     credible_credits: 1700,
     not_credible_credits: 1400,
-    tallies: { credible: 1200, mostly_credible: 500, misleading: 400, not_credible: 800, satire: 200 },
+    tallies: { credible: 1700, not_credible: 1400 },
   },
   {
     round_id: "r3000000-0000-0000-0000-000000000003",
@@ -453,7 +453,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 5800,
     credible_credits: 2900,
     not_credible_credits: 2900,
-    tallies: { credible: 1800, mostly_credible: 1100, misleading: 1200, not_credible: 1400, satire: 300 },
+    tallies: { credible: 2900, not_credible: 2900 },
   },
   {
     round_id: "r4000000-0000-0000-0000-000000000004",
@@ -465,7 +465,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 7200,
     credible_credits: 2200,
     not_credible_credits: 5000,
-    tallies: { credible: 600, mostly_credible: 400, misleading: 2800, not_credible: 2200, satire: 1200 },
+    tallies: { credible: 2200, not_credible: 5000 },
   },
   {
     round_id: "r5000000-0000-0000-0000-000000000005",
@@ -477,7 +477,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 1800,
     credible_credits: 1200,
     not_credible_credits: 600,
-    tallies: { credible: 800, mostly_credible: 400, misleading: 200, not_credible: 300, satire: 100 },
+    tallies: { credible: 1200, not_credible: 600 },
   },
   {
     round_id: "r6000000-0000-0000-0000-000000000006",
@@ -489,7 +489,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 3400,
     credible_credits: 2500,
     not_credible_credits: 900,
-    tallies: { credible: 1600, mostly_credible: 900, misleading: 400, not_credible: 300, satire: 200 },
+    tallies: { credible: 2500, not_credible: 900 },
   },
   {
     round_id: "r7000000-0000-0000-0000-000000000007",
@@ -501,7 +501,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 6100,
     credible_credits: 4500,
     not_credible_credits: 1600,
-    tallies: { credible: 3200, mostly_credible: 1300, misleading: 600, not_credible: 700, satire: 300 },
+    tallies: { credible: 4500, not_credible: 1600 },
   },
   {
     round_id: "r8000000-0000-0000-0000-000000000008",
@@ -513,7 +513,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 8900,
     credible_credits: 3200,
     not_credible_credits: 5700,
-    tallies: { credible: 1200, mostly_credible: 800, misleading: 2400, not_credible: 3300, satire: 1200 },
+    tallies: { credible: 3200, not_credible: 5700 },
   },
   {
     round_id: "r9000000-0000-0000-0000-000000000009",
@@ -525,7 +525,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 2200,
     credible_credits: 1800,
     not_credible_credits: 400,
-    tallies: { credible: 1200, mostly_credible: 600, misleading: 200, not_credible: 150, satire: 50 },
+    tallies: { credible: 1800, not_credible: 400 },
   },
 ];
 
