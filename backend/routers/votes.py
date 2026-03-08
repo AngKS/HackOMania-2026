@@ -67,18 +67,25 @@ async def place_vote(
         )
         return result
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        detail = str(e)
+        if "already voted" in detail:
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=400, detail=detail)
 
 
 @router.get("/{round_id}/my-vote")
 async def get_my_vote(
     round_id: UUID,
     request: Request,
-    user_id: UUID = Depends(get_current_user_id),
+    auth_user_id: UUID | None = Depends(get_current_user_id_optional),
+    user_id: UUID | None = None,
 ):
     """Return the current user's vote for a round, or null."""
+    resolved_user_id = auth_user_id or user_id
+    if resolved_user_id is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
     client = request.app.state.ch_client
-    vote = vote_service.get_user_vote(client, user_id, round_id)
+    vote = vote_service.get_user_vote(client, resolved_user_id, round_id)
     if vote is None:
         return None
     return vote.model_dump(mode="json")

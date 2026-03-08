@@ -10,6 +10,13 @@ from ..services import activity_service
 router = APIRouter(tags=["activity"])
 
 
+@router.get("/activity/online")
+async def get_online_count(request: Request):
+    """Return estimated online user + agent count."""
+    client = request.app.state.ch_client
+    return activity_service.get_online_count(client)
+
+
 @router.get("/activity/stream")
 async def stream_activity(request: Request):
     """Stream global activity (votes and comments) via Server-Sent Events."""

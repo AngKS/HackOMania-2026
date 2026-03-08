@@ -68,9 +68,9 @@ export default function ArticleViewPage() {
   const { data: article, isLoading: articleLoading } = useArticle(articleId);
   const { data: round } = useRoundForArticle(articleId);
   const { data: sources = [] } = useSources();
-  const { data: fetchedComments = [] } = useCommentsForArticle(articleId);
+  const { data: fetchedComments } = useCommentsForArticle(articleId);
   const { data: backSources = [] } = useArticleBackSources(articleId);
-  const { data: existingVote } = useUserVote(round?.round_id);
+  const { data: existingVote } = useUserVote(round?.round_id, user.userId);
   const postComment = usePostComment();
   const upvoteComment = useUpvoteComment();
   const placeVote = usePlaceVote();
@@ -93,12 +93,10 @@ export default function ArticleViewPage() {
   const [stakeSubmitted, setStakeSubmitted] = useState(false);
 
   useEffect(() => {
-    setLocalComments(fetchedComments);
+    if (fetchedComments) setLocalComments(fetchedComments);
   }, [fetchedComments]);
 
-  useEffect(() => {
-    if (existingVote) setStakeSubmitted(true);
-  }, [existingVote]);
+  const hasVoted = !!existingVote || stakeSubmitted;
 
   const comments = localComments;
 
@@ -521,12 +519,12 @@ export default function ArticleViewPage() {
                       {round ? "Market closed" : "No active round"}
                     </span>
                   </div>
-                ) : stakeSubmitted ? (
+                ) : hasVoted ? (
                   <div className="flex items-center justify-center gap-2 rounded-xl bg-[#0D9488]/10 border border-[#0D9488]/20 h-12 text-[#0D9488]">
                     <CheckCircle2 className="h-4 w-4" />
                     <span className="text-sm font-semibold">
                       Stake placed
-                      {existingVote && ` — ${existingVote.credits_staked} credits`}
+                      {existingVote && ` — ${existingVote.credits_staked} credits on ${VOTE_CHOICE_CONFIG[existingVote.vote_choice as VoteChoice]?.label ?? existingVote.vote_choice}`}
                     </span>
                   </div>
                 ) : (
@@ -575,7 +573,7 @@ export default function ArticleViewPage() {
       {/* ── Staking Dialog ── */}
       <Dialog open={stakeOpen} onOpenChange={setStakeOpen}>
         <DialogContent className="sm:max-w-md gap-0 p-0 overflow-hidden">
-          {stakeSubmitted ? (
+          {hasVoted ? (
             /* ── Success state ── */
             <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#0D9488]/15">

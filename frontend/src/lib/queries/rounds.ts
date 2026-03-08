@@ -40,7 +40,8 @@ export function useRoundForArticle(articleId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.rounds.forArticle(articleId!),
     queryFn: () => api.getRoundForArticle(articleId!),
-    staleTime: 30_000,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
     enabled: !!articleId,
   });
 }

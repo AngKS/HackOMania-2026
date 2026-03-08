@@ -3,10 +3,39 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import AsyncGenerator
 
 from clickhouse_connect.driver import Client
+
+from ..bots.profiles import BOT_PROFILES
+
+
+def get_online_count(client: Client) -> dict:
+    """Return estimated online user count: recent human activity + active bots."""
+    since = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime(
+        "%Y-%m-%d %H:%M:%S.%f"
+    )[:-3]
+
+    # Count distinct human users active in last 5 minutes (votes or comments)
+    result = client.query(
+        "SELECT uniqExact(user_id) FROM ("
+        "  SELECT user_id FROM votes FINAL WHERE voted_at > {since:DateTime64(3)}"
+        "  UNION ALL"
+        "  SELECT user_id FROM comments FINAL WHERE created_at > {since:DateTime64(3)}"
+        ")",
+        parameters={"since": since},
+    )
+    recent_humans = int(result.result_rows[0][0]) if result.result_rows else 0
+
+    # Bot agents count — all profiles are always "online"
+    agent_count = len(BOT_PROFILES)
+
+    return {
+        "online_users": recent_humans + agent_count,
+        "human_users": recent_humans,
+        "agent_count": agent_count,
+    }
 
 
 async def stream_global_activity(
@@ -27,8 +56,8 @@ async def stream_global_activity(
         vote_result = client.query(
             "SELECT v.vote_id, v.article_id, v.round_id, v.user_id, u.username, "
             "       v.vote_choice, v.credits_staked, v.voted_at "
-            "FROM votes FINAL AS v "
-            "LEFT JOIN users FINAL AS u ON v.user_id = u.user_id "
+            "FROM votes AS v FINAL "
+            "LEFT JOIN users AS u FINAL ON v.user_id = u.user_id "
             "WHERE v.voted_at > {since:DateTime64(3)} "
             "ORDER BY v.voted_at ASC "
             "LIMIT 20",
@@ -61,8 +90,8 @@ async def stream_global_activity(
         comment_result = client.query(
             "SELECT c.comment_id, c.article_id, c.user_id, u.username, "
             "       c.content, c.created_at "
-            "FROM comments FINAL AS c "
-            "LEFT JOIN users FINAL AS u ON c.user_id = u.user_id "
+            "FROM comments AS c FINAL "
+            "LEFT JOIN users AS u FINAL ON c.user_id = u.user_id "
             "WHERE c.created_at > {since:DateTime64(3)} "
             "ORDER BY c.created_at ASC "
             "LIMIT 20",

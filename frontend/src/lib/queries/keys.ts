@@ -32,6 +32,9 @@ export const queryKeys = {
     transactions: ["user", "transactions"] as const,
     stats: ["user", "stats"] as const,
   },
+  activity: {
+    online: ["activity", "online"] as const,
+  },
   reference: {
     publishers: ["reference", "publishers"] as const,
     languages: ["reference", "languages"] as const,

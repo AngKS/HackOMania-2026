@@ -16,7 +16,7 @@ const chartConfig = {
   not_credible_credits: { label: "Not Credible Pool", color: "var(--chart-1)" },
 } satisfies ChartConfig;
 
-export function LiveOddsChart({ data }: { data: OddsDataPoint[] }) {
+export function LiveOddsChart({ data, live = true }: { data: OddsDataPoint[]; live?: boolean }) {
   if (data.length < 2) {
     return (
       <Card>
@@ -41,10 +41,12 @@ export function LiveOddsChart({ data }: { data: OddsDataPoint[] }) {
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-[#C2724A]" />
           Market Momentum
-          <span className="ml-auto flex items-center gap-1 text-[10px] font-normal text-muted-foreground">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488] animate-pulse" />
-            Live
-          </span>
+          {live && (
+            <span className="ml-auto flex items-center gap-1 text-[10px] font-normal text-muted-foreground">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488] animate-pulse" />
+              Live
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="pb-3">

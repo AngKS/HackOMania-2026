@@ -188,10 +188,19 @@ export const api = {
   getRecentComments: (limit: number): Promise<Comment[]> =>
     Promise.resolve([]),
 
-  // ── Votes ──
-  getUserVote: (roundId: string): Promise<any | null> =>
+  // ── Online count ──
+  getOnlineCount: (): Promise<{ online_users: number; human_users: number; agent_count: number }> =>
     http
-      .get(`/rounds/${roundId}/my-vote`)
+      .get("/activity/online")
+      .then((r) => r.data)
+      .catch(() => ({ online_users: 0, human_users: 0, agent_count: 0 })),
+
+  // ── Votes ──
+  getUserVote: (roundId: string, userId?: string): Promise<any | null> =>
+    http
+      .get(`/rounds/${roundId}/my-vote`, {
+        params: userId ? { user_id: userId } : undefined,
+      })
       .then((r) => r.data)
       .catch(() => null),
 

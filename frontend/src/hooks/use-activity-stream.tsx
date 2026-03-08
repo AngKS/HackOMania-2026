@@ -29,6 +29,8 @@ export function useActivityStream() {
         event.vote_choice === "credible"
           ? "border-l-teal-500"
           : "border-l-coral-500";
+      const icon = event.vote_choice === "credible" ? "🟢" : "🔴";
+      const timeStr = new Date(event.voted_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
       toast.custom(
         (id) => (
@@ -37,17 +39,26 @@ export function useActivityStream() {
               toast.dismiss(id);
               router.push(`/article/${event.article_id}`);
             }}
-            className={`cursor-pointer rounded-lg border border-l-4 ${borderColor} bg-[#1a1a2e] px-4 py-3 shadow-lg hover:bg-[#1a1a2e]/80 transition-colors`}
+            className={`cursor-pointer rounded-lg border border-l-4 ${borderColor} bg-[#1a1a2e] px-4 py-3 shadow-lg hover:bg-[#1a1a2e]/80 transition-colors min-w-[320px]`}
           >
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">
+                {icon} New Stake
+              </span>
+              <span className="text-[10px] text-white/30 font-mono">{timeStr}</span>
+            </div>
             <p className="text-sm font-medium text-white">
               <span className="font-semibold">{event.username}</span> staked{" "}
-              <span className="font-mono font-bold">{event.credits_staked}</span>{" "}
+              <span className="font-mono font-bold text-amber-400">{event.credits_staked}</span>{" "}
               credits on{" "}
               <span className={config.color}>{config.label}</span>
             </p>
+            <p className="text-[10px] text-white/30 mt-1">
+              Click to view article &rarr;
+            </p>
           </div>
         ),
-        { duration: 5000 }
+        { duration: 6000 }
       );
     },
     [router]

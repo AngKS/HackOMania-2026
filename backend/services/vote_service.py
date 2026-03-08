@@ -15,7 +15,7 @@ from ..schemas import Round, TxReason, Vote
 
 _tracer = get_tracer(__name__)
 
-ROUND_DURATION_MINUTES = int(os.getenv("ROUND_DURATION_MINUTES", "180"))
+ROUND_DURATION_MINUTES = int(os.getenv("ROUND_DURATION_MINUTES", "3"))
 
 # Per-(user, round) lock to prevent duplicate votes and stale balance reads
 _vote_locks: dict[tuple, threading.Lock] = {}

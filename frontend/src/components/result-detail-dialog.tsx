@@ -1,6 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import dynamic from "next/dynamic";
+
+const LiveOddsChart = dynamic(
+  () => import("@/components/charts/live-odds-chart").then((m) => m.LiveOddsChart),
+  { ssr: false }
+);
 import {
   ShieldCheck,
   ShieldX,
@@ -20,7 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCommentsForArticle, useRoundVotesDetailed } from "@/lib/queries";
-import type { Round, Article, Comment } from "@/lib/schemas";
+import type { Round, Article, Comment, OddsDataPoint } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
 // ── Skeleton primitive ───────────────────────────────────────────────
@@ -175,6 +181,41 @@ function timeAgo(dateStr: string): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+// ── Build chart data from historical votes ──────────────────────────
+
+function buildOddsFromVotes(votes: any[]): OddsDataPoint[] {
+  if (votes.length === 0) return [];
+
+  // Sort by voted_at ascending
+  const sorted = [...votes].sort(
+    (a, b) => new Date(a.voted_at).getTime() - new Date(b.voted_at).getTime()
+  );
+
+  let credible = 0;
+  let notCredible = 0;
+  const points: OddsDataPoint[] = [];
+
+  for (const v of sorted) {
+    if (v.vote_choice === "credible") credible += v.credits_staked;
+    else notCredible += v.credits_staked;
+
+    const total = credible + notCredible;
+    points.push({
+      timestamp: new Date(v.voted_at).getTime(),
+      timeLabel: new Date(v.voted_at).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      credible_credits: credible,
+      not_credible_credits: notCredible,
+      credible_pct: total > 0 ? Math.round((credible / total) * 100) : 50,
+      not_credible_pct: total > 0 ? Math.round((notCredible / total) * 100) : 50,
+    });
+  }
+
+  return points;
+}
+
 // ── Market Momentum Section ──────────────────────────────────────────
 
 function MarketMomentum({
@@ -244,12 +285,18 @@ function MarketMomentum({
       ? (totalPool / winningSideCredits).toFixed(2)
       : "N/A";
 
+  // Build cumulative odds chart from vote history
+  const oddsData = useMemo(() => buildOddsFromVotes(votes), [votes]);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-1">
         <TrendingUp className="h-4 w-4 text-[#78716C]" />
         <h3 className="text-sm font-bold text-[#292524]">Market Momentum</h3>
       </div>
+
+      {/* Cumulative staking chart */}
+      {oddsData.length >= 2 && <LiveOddsChart data={oddsData} live={false} />}
 
       {/* Main split bar */}
       <div className="space-y-2">

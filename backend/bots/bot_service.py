@@ -15,6 +15,7 @@ from ..schemas import Article, TxReason
 from ..services import comment_service, vote_service
 from .profiles import BOT_PROFILES, BotProfile
 from .reasoning import generate_reply, reason_about_article
+from .tracing import create_bot_trace
 
 logger = logging.getLogger("truthstake.bots.service")
 
@@ -43,10 +44,12 @@ def ensure_bot_users(client: Client) -> list[BotUser]:
 
         if result.result_rows:
             balance = int(result.result_rows[0][0])
+            print(f"[BOT INIT] Found existing bot: {profile.name} (balance={balance})")
             bot_users.append(BotUser(profile=profile, user_id=user_id, balance=balance))
             continue
 
         # Create new bot user
+        print(f"[BOT INIT] Creating new bot user: {profile.name} ({profile.email})")
         now = datetime.now(timezone.utc)
         client.insert(
             "users",
@@ -65,6 +68,7 @@ def ensure_bot_users(client: Client) -> list[BotUser]:
             column_names=["tx_id", "user_id", "amount", "balance_after", "reason", "round_id", "created_at"],
         )
 
+        print(f"[BOT INIT] ✅ Created bot: {profile.name} with {DEFAULT_CREDITS} credits")
         logger.info("Created bot user: %s (%s)", profile.name, user_id)
         bot_users.append(BotUser(profile=profile, user_id=user_id, balance=DEFAULT_CREDITS))
 
@@ -134,12 +138,29 @@ def execute_bot_vote(
 ) -> bool:
     """Execute a single bot vote on a round. Returns True if vote was placed."""
     # Participation roll
-    if random.random() > bot.profile.participation_rate:
+    roll = random.random()
+    if roll > bot.profile.participation_rate:
+        print(f"[BOT SERVICE] 🎲 {bot.profile.name} skipping round (rolled {roll:.2f} > {bot.profile.participation_rate})")
         logger.debug("%s skipping round (participation roll)", bot.profile.name)
         return False
 
+    print(f"[BOT SERVICE] 🎲 {bot.profile.name} participating (rolled {roll:.2f} <= {bot.profile.participation_rate})")
+
     # Replenish if needed
     replenish_credits_if_needed(client, bot)
+
+    # Create Langfuse trace for this vote (session = round)
+    trace = create_bot_trace(
+        bot.profile.name,
+        round_id,
+        action="vote",
+        metadata={
+            "risk_level": bot.profile.risk_level,
+            "stake_range": f"{bot.profile.stake_min}-{bot.profile.stake_max}",
+            "article_id": str(article.article_id),
+            "headline": article.headline[:100],
+        },
+    )
 
     # Fetch existing comments to influence decision
     existing_comments: list[dict] = []
@@ -149,12 +170,17 @@ def execute_bot_vote(
         logger.debug("Could not fetch comments for %s, proceeding without", article.article_id)
 
     # LLM reasoning (with community comment influence)
+    print(f"[BOT SERVICE] 🧠 {bot.profile.name} calling LLM ({bot.profile.llm_provider}/{bot.profile.model}) for article: {article.headline[:60]}…")
     decision = reason_about_article(
         article.headline, article.article_text, bot.profile,
         existing_comments=existing_comments,
+        trace=trace,
     )
     if decision is None:
+        print(f"[BOT SERVICE] ⚠️  {bot.profile.name}: LLM returned no decision, skipping")
         logger.warning("%s: LLM returned no decision, skipping", bot.profile.name)
+        if trace is not None:
+            trace.update(output={"result": "skipped", "reason": "no_decision"})
         return False
 
     # Calculate stake from confidence
@@ -163,18 +189,35 @@ def execute_bot_vote(
     stake = min(stake, bot.balance)
     stake = max(1, stake)
 
+    print(f"[BOT SERVICE] 💰 {bot.profile.name} placing vote: {decision['vote_choice']} with {stake} credits (conf={confidence:.2f})")
     try:
         result = vote_service.place_vote(
             client, bot.user_id, round_id, decision["vote_choice"], stake,
         )
         bot.balance = result["balance_after"]
+        print(f"[BOT SERVICE] ✅ {bot.profile.name} voted {decision['vote_choice']} | {stake} credits | balance={result['balance_after']} | {decision['reasoning'][:80]}")
         logger.info(
             "BOT VOTE: %s → %s (%d credits, conf=%.2f) | %s",
             bot.profile.name, decision["vote_choice"], stake,
             confidence, decision["reasoning"][:80],
         )
+
+        if trace is not None:
+            trace.update(output={
+                "result": "voted",
+                "vote_choice": decision["vote_choice"],
+                "stake": stake,
+                "confidence": confidence,
+                "reasoning": decision["reasoning"],
+            })
+            trace.score(name="stake_amount", value=float(stake))
+            trace.score(name="confidence", value=confidence)
+
     except ValueError as e:
+        print(f"[BOT SERVICE] ❌ {bot.profile.name} vote rejected: {e}")
         logger.warning("Bot vote failed for %s: %s", bot.profile.name, e)
+        if trace is not None:
+            trace.update(output={"result": "failed", "error": str(e)})
         return False
 
     # Post top-level comment
@@ -189,7 +232,7 @@ def execute_bot_vote(
     return True
 
 
-def execute_bot_reply(client: Client, bot: BotUser, article_id: UUID) -> None:
+def execute_bot_reply(client: Client, bot: BotUser, article_id: UUID, round_id: UUID | None = None) -> None:
     """Optionally reply to existing comments on an article."""
     try:
         comments = comment_service.get_comments(client, article_id)
@@ -198,6 +241,16 @@ def execute_bot_reply(client: Client, bot: BotUser, article_id: UUID) -> None:
 
     if not comments:
         return
+
+    # Create a Langfuse trace for the reply session
+    trace = None
+    if round_id is not None:
+        trace = create_bot_trace(
+            bot.profile.name,
+            round_id,
+            action="reply",
+            metadata={"article_id": str(article_id)},
+        )
 
     for comment in comments:
         # Skip own comments
@@ -212,7 +265,7 @@ def execute_bot_reply(client: Client, bot: BotUser, article_id: UUID) -> None:
         if not content:
             continue
 
-        reply_text = generate_reply(content, bot.profile)
+        reply_text = generate_reply(content, bot.profile, trace=trace)
         if reply_text:
             try:
                 comment_id = comment.get("comment_id")

@@ -17,10 +17,14 @@ def get_llm_client(provider: str) -> OpenAI:
     """
     if provider not in _clients:
         if provider == "openai":
+            api_key = os.getenv("OPENAI_API_KEY", "")
+            print(f"[LLM CLIENT] Initialising OpenAI client (key={'set' if api_key else 'MISSING'})")
             _clients[provider] = OpenAI()
         elif provider == "local":
             base_url = os.getenv("LM_STUDIO_URL", "http://localhost:1234/v1")
+            print(f"[LLM CLIENT] Initialising local LM Studio client at {base_url}")
             _clients[provider] = OpenAI(base_url=base_url, api_key="lm-studio")
         else:
+            print(f"[LLM CLIENT] ❌ Unknown provider: {provider}")
             raise ValueError(f"Unknown LLM provider: {provider}")
     return _clients[provider]

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useUser } from "@/lib/user-context";
+import { useOnlineCount } from "@/hooks/use-online-count";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -15,6 +16,7 @@ const NAV_LINKS = [
 export function TopNav() {
   const pathname = usePathname();
   const { user } = useUser();
+  const { data: online } = useOnlineCount();
 
   const initials = (user.username || "?").slice(0, 2).toUpperCase();
 
@@ -53,8 +55,20 @@ export function TopNav() {
           })}
         </div>
 
-        {/* Right: Credits + Avatar */}
+        {/* Right: Online count + Credits + Avatar */}
         <div className="flex items-center gap-3 shrink-0">
+          {online && online.online_users > 0 && (
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E7E5E4] bg-white" title={`${online.human_users} users, ${online.agent_count} AI agents`}>
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0D9488] opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0D9488]" />
+              </span>
+              <span className="font-credit text-sm font-semibold text-[#292524]">
+                {online.online_users}
+              </span>
+              <span className="text-xs text-[#A8A29E]">online</span>
+            </div>
+          )}
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E7E5E4] bg-white">
             <span className="w-2 h-2 rounded-full bg-[#0D9488]" />
             <span className="font-credit text-sm font-semibold text-[#C2724A]">

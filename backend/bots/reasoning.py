@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import Any
 
 from .llm_client import get_llm_client
 from .profiles import BotProfile
@@ -105,6 +106,7 @@ def reason_about_article(
     article_text: str,
     profile: BotProfile,
     existing_comments: list[dict] | None = None,
+    trace: Any | None = None,
 ) -> dict | None:
     """Ask the LLM to evaluate an article and generate a vote decision + comment.
 
@@ -112,12 +114,16 @@ def reason_about_article(
     and the bot's ``comment_susceptibility`` controls how much weight the
     LLM gives to community sentiment.
 
+    ``trace`` is an optional Langfuse trace for observability.
+
     Returns ``{"vote_choice", "confidence", "reasoning", "comment"}`` or
     ``None`` on failure (bot skips this round).
     """
     try:
         client = get_llm_client(profile.llm_provider)
-    except Exception:
+        print(f"[BOT LLM] 🔌 Got LLM client for {profile.name} ({profile.llm_provider}/{profile.model})")
+    except Exception as exc:
+        print(f"[BOT LLM] ❌ LLM client unavailable for {profile.name} ({profile.llm_provider}): {exc}")
         logger.warning("LLM client unavailable for %s (%s)", profile.name, profile.llm_provider)
         return None
 
@@ -133,17 +139,50 @@ def reason_about_article(
     )
     user_msg = f"Headline: {headline}\n\nArticle:\n{truncated}{comment_section}"
 
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user_msg},
+    ]
+
+    # Start Langfuse generation span if trace is available
+    generation = None
+    if trace is not None:
+        generation = trace.generation(
+            name="reason-about-article",
+            model=profile.model,
+            model_parameters={"temperature": 0.7, "max_tokens": 300},
+            input=messages,
+            metadata={
+                "bot_name": profile.name,
+                "risk_level": profile.risk_level,
+                "comment_susceptibility": profile.comment_susceptibility,
+                "num_comments_seen": len(existing_comments or []),
+            },
+        )
+
     try:
+        print(f"[BOT LLM] 📡 Sending request to {profile.model} for {profile.name}...")
         resp = client.chat.completions.create(
             model=profile.model,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user_msg},
-            ],
+            messages=messages,
             temperature=0.7,
             max_tokens=300,
         )
         raw = resp.choices[0].message.content.strip()
+        print(f"[BOT LLM] 📨 Got response from {profile.model} for {profile.name}: {raw[:100]}…")
+
+        # Record usage in Langfuse
+        if generation is not None:
+            usage = resp.usage
+            generation.update(
+                output=raw,
+                usage={
+                    "input": usage.prompt_tokens if usage else 0,
+                    "output": usage.completion_tokens if usage else 0,
+                    "total": usage.total_tokens if usage else 0,
+                },
+            )
+
         # Strip markdown fences if present
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[1] if "\n" in raw else raw[3:]
@@ -156,23 +195,36 @@ def reason_about_article(
         vote = data.get("vote_choice", "").lower()
         if vote not in ("credible", "not_credible"):
             logger.warning("Invalid vote_choice from %s: %s", profile.name, vote)
+            if generation is not None:
+                generation.update(level="WARNING", status_message=f"Invalid vote_choice: {vote}")
             return None
 
         confidence = max(0.0, min(1.0, float(data.get("confidence", 0.5))))
-        return {
+        result = {
             "vote_choice": vote,
             "confidence": confidence,
             "reasoning": str(data.get("reasoning", "")),
             "comment": str(data.get("comment", "")),
         }
-    except Exception:
+
+        if generation is not None:
+            generation.update(level="DEFAULT", status_message="success")
+            # Score the generation with the bot's confidence
+            generation.score(name="confidence", value=confidence)
+
+        return result
+    except Exception as exc:
+        print(f"[BOT LLM] ❌ LLM reasoning failed for {profile.name}: {exc}")
         logger.warning("LLM reasoning failed for %s", profile.name, exc_info=True)
+        if generation is not None:
+            generation.update(level="ERROR", status_message="LLM call failed")
         return None
 
 
 def generate_reply(
     existing_comment: str,
     profile: BotProfile,
+    trace: Any | None = None,
 ) -> str | None:
     """Generate a reply to an existing comment, or None if the bot declines."""
     try:
@@ -181,18 +233,41 @@ def generate_reply(
         return None
 
     system = _REPLY_SYSTEM.format(persona=profile.persona, comment_style=profile.comment_style)
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": f"Comment to reply to:\n{existing_comment}"},
+    ]
+
+    generation = None
+    if trace is not None:
+        generation = trace.generation(
+            name="generate-reply",
+            model=profile.model,
+            model_parameters={"temperature": 0.8, "max_tokens": 150},
+            input=messages,
+            metadata={"bot_name": profile.name},
+        )
 
     try:
         resp = client.chat.completions.create(
             model=profile.model,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": f"Comment to reply to:\n{existing_comment}"},
-            ],
+            messages=messages,
             temperature=0.8,
             max_tokens=150,
         )
         raw = resp.choices[0].message.content.strip()
+
+        if generation is not None:
+            usage = resp.usage
+            generation.update(
+                output=raw,
+                usage={
+                    "input": usage.prompt_tokens if usage else 0,
+                    "output": usage.completion_tokens if usage else 0,
+                    "total": usage.total_tokens if usage else 0,
+                },
+            )
+
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[1] if "\n" in raw else raw[3:]
             if raw.endswith("```"):
@@ -202,8 +277,15 @@ def generate_reply(
         data = json.loads(raw)
         reply = data.get("reply")
         if reply and isinstance(reply, str) and len(reply.strip()) > 0:
+            if generation is not None:
+                generation.update(level="DEFAULT", status_message="replied")
             return reply.strip()
+
+        if generation is not None:
+            generation.update(level="DEFAULT", status_message="declined")
         return None
     except Exception:
         logger.debug("Reply generation failed for %s", profile.name, exc_info=True)
+        if generation is not None:
+            generation.update(level="ERROR", status_message="Reply generation failed")
         return None

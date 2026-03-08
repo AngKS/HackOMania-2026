@@ -134,13 +134,26 @@ def _get_credibility(client: Client, article_id: UUID) -> dict:
 
 
 def get_round_for_article(client: Client, article_id: UUID) -> dict | None:
-    """Return the latest open round for an article, with odds."""
+    """Return the latest round for an article (any status), with odds.
+
+    Prefers open rounds; falls back to the most recent closed/settled round
+    so the frontend can show the correct market state instead of "No round".
+    """
+    # Try open round first
     result = client.query(
         "SELECT * FROM rounds FINAL "
         "WHERE article_id = {id:UUID} AND status = 'open' "
         "ORDER BY created_at DESC LIMIT 1",
         parameters={"id": str(article_id)},
     )
+    # Fall back to latest round of any status
+    if not result.result_rows:
+        result = client.query(
+            "SELECT * FROM rounds FINAL "
+            "WHERE article_id = {id:UUID} "
+            "ORDER BY created_at DESC LIMIT 1",
+            parameters={"id": str(article_id)},
+        )
     if not result.result_rows:
         return None
     columns = result.column_names

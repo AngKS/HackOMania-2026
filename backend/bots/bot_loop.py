@@ -17,10 +17,13 @@ logger = logging.getLogger("truthstake.bots.loop")
 
 async def bot_voting_loop(app) -> None:
     """Main bot loop — polls for open rounds and schedules bot votes."""
+    print("[BOT LOOP] Waiting 5s for startup to finish...")
     await asyncio.sleep(5)  # let startup finish
 
     client = app.state.ch_client
+    print("[BOT LOOP] Initialising bot users...")
     bot_users = ensure_bot_users(client)
+    print(f"[BOT LOOP] ✅ {len(bot_users)} bot agents ready: {[b.profile.name for b in bot_users]}")
     logger.info("Bot agents initialised: %d bots ready", len(bot_users))
 
     # Track which (user_id, round_id) pairs have been scheduled
@@ -31,10 +34,13 @@ async def bot_voting_loop(app) -> None:
     while True:
         try:
             open_rounds = vote_service.get_active_rounds(client)
+            if open_rounds:
+                print(f"[BOT LOOP] Found {len(open_rounds)} open round(s)")
 
             for rnd in open_rounds:
                 article = get_article_by_id(client, rnd.article_id)
                 if article is None:
+                    print(f"[BOT LOOP] ⚠️  No article found for round {rnd.round_id}, skipping")
                     continue
 
                 # Calculate remaining time
@@ -43,6 +49,7 @@ async def bot_voting_loop(app) -> None:
                 remaining = (closes_at - now).total_seconds()
                 if remaining < 10:
                     # Too close to closing, skip
+                    print(f"[BOT LOOP] ⏰ Round {rnd.round_id} closing in {remaining:.0f}s, too late")
                     continue
 
                 for bot in bot_users:
@@ -65,6 +72,9 @@ async def bot_voting_loop(app) -> None:
                         # Wave 3 — deliberate bots (25–90s)
                         delay = random.uniform(25, max(26, max_delay))
 
+                    wave = "1-HIGH" if risk == "high" else ("2-MED" if risk == "medium" and bot.profile.participation_rate >= 0.85 else "3-SLOW")
+                    print(f"[BOT LOOP] 📋 Scheduled {bot.profile.name} for round {str(rnd.round_id)[:8]}… in {delay:.0f}s (wave {wave})")
+
                     asyncio.create_task(
                         _delayed_vote(client, bot, rnd.round_id, article, delay, remaining)
                     )
@@ -80,7 +90,8 @@ async def bot_voting_loop(app) -> None:
                 _prune_counter = 0
                 _prune_settled(client, voted_rounds)
 
-        except Exception:
+        except Exception as exc:
+            print(f"[BOT LOOP] ❌ Loop iteration failed: {exc}")
             logger.error("Bot loop iteration failed", exc_info=True)
 
         await asyncio.sleep(5)
@@ -88,14 +99,18 @@ async def bot_voting_loop(app) -> None:
 
 async def _delayed_vote(client, bot: BotUser, round_id: UUID, article, delay: float, remaining: float = 300) -> None:
     """Wait, then execute a bot vote + comments."""
+    print(f"[BOT VOTE] ⏳ {bot.profile.name} waiting {delay:.0f}s before voting on round {str(round_id)[:8]}…")
     await asyncio.sleep(delay)
 
+    print(f"[BOT VOTE] 🎯 {bot.profile.name} executing vote on round {str(round_id)[:8]}…")
     loop = asyncio.get_event_loop()
 
     # Vote + post top-level comment
     try:
         await loop.run_in_executor(None, execute_bot_vote, client, bot, round_id, article)
-    except Exception:
+        print(f"[BOT VOTE] ✅ {bot.profile.name} finished voting on round {str(round_id)[:8]}…")
+    except Exception as exc:
+        print(f"[BOT VOTE] ❌ {bot.profile.name} vote failed: {exc}")
         logger.error("Bot vote execution failed for %s", bot.profile.name, exc_info=True)
         return
 
@@ -108,7 +123,7 @@ async def _delayed_vote(client, bot: BotUser, round_id: UUID, article, delay: fl
     await asyncio.sleep(reply_delay_1)
 
     try:
-        await loop.run_in_executor(None, execute_bot_reply, client, bot, article.article_id)
+        await loop.run_in_executor(None, execute_bot_reply, client, bot, article.article_id, round_id)
     except Exception:
         logger.debug("Bot reply phase 1 failed for %s", bot.profile.name, exc_info=True)
 
@@ -119,7 +134,7 @@ async def _delayed_vote(client, bot: BotUser, round_id: UUID, article, delay: fl
         await asyncio.sleep(reply_delay_2)
 
         try:
-            await loop.run_in_executor(None, execute_bot_reply, client, bot, article.article_id)
+            await loop.run_in_executor(None, execute_bot_reply, client, bot, article.article_id, round_id)
         except Exception:
             logger.debug("Bot reply phase 2 failed for %s", bot.profile.name, exc_info=True)
 
