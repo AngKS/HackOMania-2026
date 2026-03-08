@@ -27,11 +27,10 @@ The result: users develop real media literacy skills through **active practice**
 
 ```
 1. Read article (source hidden)     -->  2. Check back-sources & comments
-         |                                           |
-         v                                           v
-3. Stake credits: Credible?         -->  4. Round closes, source revealed
-         |                                           |
-         v                                           v
+                                              
+4. Round closes, source revealed    <--  3. Stake credits: Credible?    
+         |                                           
+         v                                           
 5. Payouts distributed              -->  6. Source analytics updated
 ```
 
