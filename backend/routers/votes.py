@@ -22,20 +22,6 @@ class PlaceVoteBody(BaseModel):
     credits_staked: int = Field(gt=0, le=MAX_CREDITS_STAKED)
 
 
-class CreateRoundBody(BaseModel):
-    article_id: UUID
-
-
-@router.post("")
-async def create_round(body: CreateRoundBody, request: Request):
-    client = request.app.state.ch_client
-    try:
-        result = vote_service.create_round(client, body.article_id)
-        return result
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
 @router.get("/active")
 async def get_active_rounds(request: Request):
     client = request.app.state.ch_client
