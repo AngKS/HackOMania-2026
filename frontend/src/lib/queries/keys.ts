@@ -11,6 +11,7 @@ export const queryKeys = {
     byId: (id: string) => ["rounds", id] as const,
     active: ["rounds", "active"] as const,
     settled: ["rounds", "settled"] as const,
+    insight: (roundId: string) => ["rounds", roundId, "insight"] as const,
     forArticle: (articleId: string) =>
       ["rounds", "forArticle", articleId] as const,
   },

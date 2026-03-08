@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 import pytest
 
-from backend.services import settlement_service
+from backend.schemas import RoundInsightStatus
+from backend.services import round_insight_service, settlement_service
 
 from .conftest import (
     MockQueryResult, ROUND_COLUMNS, ROUND_ID, ROUND_ID_2,
@@ -15,6 +17,14 @@ from .conftest import (
     make_round_row, make_vote_row, make_user_row, make_source_row,
     NOW, CLOSES_AT,
 )
+
+
+@pytest.fixture(autouse=True)
+def mock_round_insight_generation():
+    with patch(
+        "backend.services.settlement_service.round_insight_service"
+    ) as mock:
+        yield mock
 
 
 # ── POST /settlement/{round_id} ─────────────────────────────────────
@@ -134,6 +144,17 @@ class TestSettleRound:
         assert resp.status_code == 400
         assert "Round not found" in resp.json()["detail"]
 
+    def test_settlement_succeeds_when_insight_generation_throws(
+        self, mock_ch_client, mock_round_insight_generation
+    ):
+        self._setup_settlement(mock_ch_client, round_status="closed", source_is_credible=True)
+        mock_round_insight_generation.generate_and_store_round_insight.side_effect = RuntimeError("llm unavailable")
+
+        result = settlement_service.settle_round(mock_ch_client, ROUND_ID)
+
+        assert result["result"] == "credible"
+        assert result["total_pool"] == 100
+
 
 # ── Payout calculation unit tests ────────────────────────────────────
 
@@ -243,7 +264,8 @@ class TestPayoutCalculation:
         result = settlement_service.settle_round(mock_ch_client, ROUND_ID)
 
         assert result["winners"] == 0
-        assert result["losers"] == 2
+        assert result["losers"] == 0
+        assert result["refunds"] == 2
 
     def test_no_votes_settlement(self, mock_ch_client):
         """A round with no votes can still be settled."""
@@ -383,3 +405,159 @@ class TestGetSettlementResult:
         mock_ch_client.query.return_value = MockQueryResult()
         resp = client.get(f"/settlement/{uuid.uuid4()}")
         assert resp.status_code == 404
+
+
+class TestGetSettlementInsight:
+    def test_returns_fallback_when_no_cached_insight(self, client, mock_ch_client):
+        mock_ch_client.query.side_effect = [
+            MockQueryResult(
+                column_names=[
+                    "status",
+                    "majority_side",
+                    "snippet",
+                    "majority_explanation",
+                    "outcome_explanation",
+                    "look_out_for",
+                    "signal_cards_json",
+                ],
+                result_rows=[],
+            ),
+            MockQueryResult(
+                column_names=["article_id", "result", "total_credits_staked", "credible_credits", "not_credible_credits"],
+                result_rows=[[ARTICLE_ID, "credible", 100, 60, 40]],
+            ),
+            MockQueryResult(
+                column_names=["article_id", "headline", "article_text", "source_id", "source", "tags"],
+                result_rows=[[ARTICLE_ID, "Headline", "Body text", SOURCE_ID, "Test Source", ["news"]]],
+            ),
+            MockQueryResult(
+                column_names=["name", "domain", "is_credible", "community_credibility_pct", "total_rounds", "correctly_voted_rounds"],
+                result_rows=[["Test Source", "example.com", True, 75.0, 10, 7]],
+            ),
+            MockQueryResult(
+                column_names=[
+                    "source_id", "name", "domain", "logo_url", "is_credible",
+                    "community_credibility_pct", "total_rounds", "correctly_voted_rounds", "citation",
+                ],
+                result_rows=[],
+            ),
+            MockQueryResult(
+                column_names=["comment_id", "user_id", "username", "profile_key", "content", "upvotes", "created_at"],
+                result_rows=[
+                    [uuid.uuid4(), USER_ID, "Alice", None, "No evidence and this sounds like a conspiracy.", 8, NOW],
+                ],
+            ),
+            MockQueryResult(
+                column_names=["user_id", "username", "profile_key", "vote_choice", "credits_staked"],
+                result_rows=[
+                    [USER_ID, "Alice", None, "credible", 60],
+                    [USER_ID_2, "Bob", None, "not_credible", 40],
+                ],
+            ),
+        ]
+
+        resp = client.get(f"/settlement/{ROUND_ID}/insight")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "ready"
+        assert data["signal_cards"]
+
+    def test_returns_unavailable_when_fallback_cannot_be_built(self, client, mock_ch_client):
+        mock_ch_client.query.return_value = MockQueryResult(
+            column_names=[
+                "status",
+                "majority_side",
+                "snippet",
+                "majority_explanation",
+                "outcome_explanation",
+                "look_out_for",
+                "signal_cards_json",
+            ],
+            result_rows=[],
+        )
+
+        resp = client.get(f"/settlement/{ROUND_ID}/insight")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "unavailable"
+        assert data["signal_cards"] == []
+
+    def test_returns_ready_payload(self, client, mock_ch_client):
+        mock_ch_client.query.return_value = MockQueryResult(
+            column_names=[
+                "status",
+                "majority_side",
+                "snippet",
+                "majority_explanation",
+                "outcome_explanation",
+                "look_out_for",
+                "signal_cards_json",
+            ],
+            result_rows=[[
+                RoundInsightStatus.ready.value,
+                "credible",
+                "The market leaned credible because the article mirrored established reporting patterns.",
+                "Observed signals and comments pointed toward conventional sourcing cues.",
+                "Users should still compare polished claims against direct evidence after the source reveal.",
+                ["Check whether claims are attributed.", "Compare certainty with cited support."],
+                '[{"label":"Source cues","observation":"The article used attributed claims.","takeaway":"Named sourcing can raise confidence, but it is not enough on its own."}]',
+            ]],
+        )
+
+        resp = client.get(f"/settlement/{ROUND_ID}/insight")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "ready"
+        assert data["majority_side"] == "credible"
+        assert len(data["signal_cards"]) == 1
+
+
+class TestRoundInsightService:
+    def test_majority_side_logic(self):
+        assert round_insight_service._get_majority_side(80, 20) == "credible"
+        assert round_insight_service._get_majority_side(20, 80) == "not_credible"
+        assert round_insight_service._get_majority_side(50, 50) is None
+        assert round_insight_service._get_majority_side(0, 0) is None
+
+    def test_malformed_llm_output_uses_heuristic_fallback(self, mock_ch_client):
+        with patch(
+            "backend.services.round_insight_service._build_generation_context",
+            return_value={
+                "round": {
+                    "round_id": str(ROUND_ID),
+                    "result": "credible",
+                    "majority_side": "credible",
+                    "total_credits_staked": 100,
+                    "credible_credits": 60,
+                    "not_credible_credits": 40,
+                },
+                "article": {"headline": "Headline"},
+                "source": {"name": "Test Source", "community_credibility_pct": 75.0},
+                "backsources": [],
+                "top_comments": [{"content": "No evidence and this sounds like a conspiracy."}],
+                "comment_summary": {"themes": ["evidence", "conspiracy"], "lean": "not_credible", "top_lines": []},
+                "betting": {"stake_split_summary": "60% of the pool staked on credible versus 40% on not credible"},
+            },
+        ), patch(
+            "backend.services.round_insight_service._generate_round_insight",
+            side_effect=ValueError("bad json"),
+        ), patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}, clear=False):
+            round_insight_service.generate_and_store_round_insight(
+                mock_ch_client,
+                round_id=ROUND_ID,
+                article_id=ARTICLE_ID,
+                result="credible",
+                total_credits_staked=100,
+                credible_credits=60,
+                not_credible_credits=40,
+            )
+
+        insert_args = mock_ch_client.insert.call_args
+        assert insert_args is not None
+        inserted_row = insert_args.args[1][0]
+        assert inserted_row[2] == RoundInsightStatus.ready.value
+        assert inserted_row[3] == "credible"
+        assert inserted_row[4]

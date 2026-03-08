@@ -17,6 +17,9 @@ import {
   Clock,
   ArrowUpRight,
   ThumbsUp,
+  Brain,
+  Sparkles,
+  Lightbulb,
 } from "lucide-react";
 import {
   Dialog,
@@ -24,12 +27,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useCommentsForArticle, useRoundVotesDetailed } from "@/lib/queries";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { useCommentsForArticle, useRoundInsight, useRoundVotesDetailed } from "@/lib/queries";
 import type {
   Round,
   Article,
   Comment,
   OddsDataPoint,
+  RoundInsight,
   RoundVoteDetail,
 } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -180,6 +186,31 @@ function KeyDiscussionsSkeleton() {
   );
 }
 
+function AIInsightSkeleton() {
+  return (
+    <div className="rounded-2xl border border-[#E7E5E4] bg-gradient-to-br from-[#F5F5F4] to-white p-4">
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-5 w-20 rounded-full" />
+        <Skeleton className="h-4 w-28 rounded" />
+      </div>
+      <div className="mt-3 space-y-2">
+        <Skeleton className="h-4 w-full rounded" />
+        <Skeleton className="h-4 w-4/5 rounded" />
+      </div>
+      <div className="mt-4 grid gap-2 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-20 w-full rounded-xl" />
+        ))}
+      </div>
+      <div className="mt-4 space-y-2">
+        <Skeleton className="h-3 w-40 rounded" />
+        <Skeleton className="h-3 w-full rounded" />
+        <Skeleton className="h-3 w-5/6 rounded" />
+      </div>
+    </div>
+  );
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function formatCredits(n: number): string {
@@ -202,6 +233,12 @@ function timeAgo(dateStr: string): string {
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
+}
+
+function getSideLabel(choice: Round["result"] | RoundInsight["majority_side"]) {
+  if (choice === "credible") return "credible";
+  if (choice === "not_credible") return "not credible";
+  return "split";
 }
 
 // ── Build chart data from historical votes ──────────────────────────
@@ -443,13 +480,6 @@ function PoolBreakdown({
     (v) => v.vote_choice !== round.result
   );
 
-  const winningCredits = isCredibleResult
-    ? round.credible_credits
-    : round.not_credible_credits;
-  const losingCredits = isCredibleResult
-    ? round.not_credible_credits
-    : round.credible_credits;
-
   // Top stakers in winning pool
   const topWinners = [...winningVotes]
     .sort((a, b) => b.credits_staked - a.credits_staked)
@@ -677,6 +707,132 @@ function KeyDiscussions({ comments }: { comments: Comment[] }) {
   );
 }
 
+function AIInsightSection({
+  insight,
+  round,
+}: {
+  insight: RoundInsight;
+  round: Round;
+}) {
+  const majorityLabel = getSideLabel(insight.majority_side);
+  const outcomeLabel = getSideLabel(round.result);
+  const majorityMatchesOutcome =
+    insight.majority_side != null && round.result != null && insight.majority_side === round.result;
+
+  if (insight.status !== "ready") {
+    return (
+      <div className="rounded-2xl border border-dashed border-[#D6D3D1] bg-[#FAFAF9] p-4">
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="border-[#C2724A]/30 bg-[#C2724A]/5 text-[#9A5C39]">
+            AI-powered
+          </Badge>
+          <span className="text-xs font-medium text-[#78716C]">Educational insight unavailable</span>
+        </div>
+        <p className="mt-3 text-[13px] leading-relaxed text-[#57534E]">
+          This round settled normally, but the educational summary could not be generated. Review the vote split,
+          top comments, and source context below to see why the market may have leaned the way it did.
+        </p>
+        <p className="mt-3 text-[11px] text-[#A8A29E]">
+          AI summaries are generated from the article, back-sources, source metadata, vote totals, and comments inside TruthStake.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border border-[#E7E5E4] bg-gradient-to-br from-[#F5F5F4] via-white to-white p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline" className="border-[#C2724A]/30 bg-[#C2724A]/5 text-[#9A5C39]">
+          AI-powered
+        </Badge>
+        <div className="flex items-center gap-1 text-xs text-[#78716C]">
+          <Brain className="h-3.5 w-3.5" />
+          Educational summary
+        </div>
+      </div>
+
+      <p className="mt-3 text-[14px] font-medium leading-relaxed text-[#292524]">
+        {insight.snippet}
+      </p>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-[#E7E5E4] bg-white/80 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A8A29E]">Market Lean</p>
+          <p className="mt-2 text-sm font-semibold capitalize text-[#292524]">{majorityLabel}</p>
+        </div>
+        <div className="rounded-xl border border-[#E7E5E4] bg-white/80 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A8A29E]">Resolved As</p>
+          <p className="mt-2 text-sm font-semibold capitalize text-[#292524]">{outcomeLabel}</p>
+        </div>
+        <div className="rounded-xl border border-[#E7E5E4] bg-white/80 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A8A29E]">Majority Call</p>
+          <p
+            className={cn(
+              "mt-2 text-sm font-semibold",
+              majorityMatchesOutcome ? "text-[#0D9488]" : "text-[#C2724A]"
+            )}
+          >
+            {insight.majority_side == null ? "Split market" : majorityMatchesOutcome ? "Matched result" : "Missed result"}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-xl border border-[#E7E5E4] bg-white/80 p-3.5">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-[#C2724A]" />
+          <h3 className="text-sm font-bold text-[#292524]">Why the market leaned this way</h3>
+        </div>
+        <p className="mt-2 text-[13px] leading-relaxed text-[#57534E]">
+          {insight.majority_explanation}
+        </p>
+        <p className="mt-3 text-[12px] leading-relaxed text-[#78716C]">
+          {insight.outcome_explanation}
+        </p>
+      </div>
+
+      {insight.signal_cards.length > 0 && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {insight.signal_cards.map((card) => (
+            <div key={card.label} className="rounded-xl border border-[#E7E5E4] bg-white/80 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A8A29E]">
+                {card.label}
+              </p>
+              <p className="mt-2 text-[12px] font-medium leading-relaxed text-[#292524]">
+                {card.observation}
+              </p>
+              <p className="mt-2 text-[11px] leading-relaxed text-[#78716C]">
+                {card.takeaway}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {insight.look_out_for.length > 0 && (
+        <div className="mt-4 rounded-xl border border-[#E7E5E4] bg-white/80 p-3.5">
+          <div className="flex items-center gap-2">
+            <Lightbulb className="h-4 w-4 text-[#0D9488]" />
+            <h3 className="text-sm font-bold text-[#292524]">What to look out for</h3>
+          </div>
+          <div className="mt-3 flex flex-col gap-2">
+            {insight.look_out_for.map((item) => (
+              <div key={item} className="flex items-start gap-2">
+                <span className="mt-1 size-1.5 shrink-0 rounded-full bg-[#0D9488]" />
+                <p className="text-[12px] leading-relaxed text-[#57534E]">{item}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <p className="mt-4 text-[11px] leading-relaxed text-[#A8A29E]">
+        This AI-generated note is for education. It summarizes patterns from the article, back-sources, source history,
+        vote distribution, and top comments within TruthStake, and it may contain inference rather than certainty.
+      </p>
+    </div>
+  );
+}
+
 // ── Main Dialog ──────────────────────────────────────────────────────
 
 export function ResultDetailDialog({
@@ -697,6 +853,9 @@ export function ResultDetailDialog({
     isLoading: loadingVotes,
     isError: votesUnavailable,
   } = useRoundVotesDetailed(
+    open ? round.round_id : undefined
+  );
+  const { data: insight, isLoading: loadingInsight } = useRoundInsight(
     open ? round.round_id : undefined
   );
   const { data: comments = [], isLoading: loadingComments } = useCommentsForArticle(
@@ -771,6 +930,14 @@ export function ResultDetailDialog({
 
         {/* Body sections */}
         <div className="px-5 py-4 space-y-6">
+          {loadingInsight || !insight ? (
+            <AIInsightSkeleton />
+          ) : (
+            <AIInsightSection insight={insight} round={round} />
+          )}
+
+          <Separator />
+
           {loadingVotes ? <MarketMomentumSkeleton /> : null}
           {!loadingVotes && !votesUnavailable ? (
             <MarketMomentum round={round} votes={votes} />
@@ -781,14 +948,14 @@ export function ResultDetailDialog({
             </div>
           ) : null}
 
-          <div className="h-px bg-[#E7E5E4]" />
+          <Separator />
 
           {loadingVotes ? <PoolBreakdownSkeleton /> : null}
           {!loadingVotes && !votesUnavailable ? (
             <PoolBreakdown round={round} votes={votes} />
           ) : null}
 
-          <div className="h-px bg-[#E7E5E4]" />
+          <Separator />
 
           {loadingComments ? (
             <KeyDiscussionsSkeleton />

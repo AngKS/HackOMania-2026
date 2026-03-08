@@ -3,8 +3,9 @@ from __future__ import annotations
 import enum
 import uuid
 from datetime import datetime, timezone
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ── Enums ──────────────────────────────────────────────────────────────
@@ -29,6 +30,11 @@ class TxReason(str, enum.Enum):
     SIGNUP_BONUS = "SIGNUP_BONUS"
     ADMIN_CREDIT = "ADMIN_CREDIT"
     ADMIN_DEBIT = "ADMIN_DEBIT"
+
+
+class RoundInsightStatus(str, enum.Enum):
+    ready = "ready"
+    unavailable = "unavailable"
 
 
 # ── Helpers ────────────────────────────────────────────────────────────
@@ -167,3 +173,39 @@ class SourceAnalyticsResponse(BaseModel):
     fp_percentage: float
     public_win_rate: float
     source_credibility_score: float
+
+
+class RoundInsightSignalCard(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    label: Annotated[str, Field(min_length=1, max_length=60)]
+    observation: Annotated[str, Field(min_length=1, max_length=280)]
+    takeaway: Annotated[str, Field(min_length=1, max_length=220)]
+
+
+class RoundInsightContent(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    snippet: Annotated[str, Field(min_length=1, max_length=420)]
+    majority_explanation: Annotated[str, Field(min_length=1, max_length=1200)]
+    outcome_explanation: Annotated[str, Field(min_length=1, max_length=1200)]
+    look_out_for: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=180)]],
+        Field(min_length=1, max_length=3),
+    ]
+    signal_cards: Annotated[
+        list[RoundInsightSignalCard],
+        Field(min_length=1, max_length=3),
+    ]
+
+
+class RoundInsightResponse(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    status: RoundInsightStatus
+    majority_side: CredibilityVote | None = None
+    snippet: str | None = None
+    majority_explanation: str | None = None
+    outcome_explanation: str | None = None
+    look_out_for: list[str] = Field(default_factory=list, max_length=3)
+    signal_cards: list[RoundInsightSignalCard] = Field(default_factory=list, max_length=3)

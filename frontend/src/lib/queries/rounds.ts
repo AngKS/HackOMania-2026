@@ -45,3 +45,12 @@ export function useRoundForArticle(articleId: string | undefined) {
     enabled: !!articleId,
   });
 }
+
+export function useRoundInsight(roundId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.rounds.insight(roundId!),
+    queryFn: () => api.getRoundInsight(roundId!),
+    staleTime: 60_000,
+    enabled: !!roundId,
+  });
+}

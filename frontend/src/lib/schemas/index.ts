@@ -97,6 +97,9 @@ export const VoteChoiceSchema = z.enum([
 ]);
 export type VoteChoice = z.infer<typeof VoteChoiceSchema>;
 
+export const RoundInsightStatusSchema = z.enum(["ready", "unavailable"]);
+export type RoundInsightStatus = z.infer<typeof RoundInsightStatusSchema>;
+
 export const VOTE_CHOICE_CONFIG: Record<
   VoteChoice,
   { label: string; color: string; bgColor: string; borderColor: string }
@@ -199,6 +202,24 @@ export const RoundVoteDetailSchema = VoteSchema.extend({
   bot_profile_key: z.string().nullable(),
 });
 export type RoundVoteDetail = z.infer<typeof RoundVoteDetailSchema>;
+
+export const RoundInsightSignalCardSchema = z.object({
+  label: z.string(),
+  observation: z.string(),
+  takeaway: z.string(),
+});
+export type RoundInsightSignalCard = z.infer<typeof RoundInsightSignalCardSchema>;
+
+export const RoundInsightSchema = z.object({
+  status: RoundInsightStatusSchema,
+  majority_side: VoteChoiceSchema.nullable(),
+  snippet: z.string().nullable(),
+  majority_explanation: z.string().nullable(),
+  outcome_explanation: z.string().nullable(),
+  look_out_for: z.array(z.string()).max(3),
+  signal_cards: z.array(RoundInsightSignalCardSchema).max(3),
+});
+export type RoundInsight = z.infer<typeof RoundInsightSchema>;
 
 export const CreditTransactionSchema = z.object({
   tx_id: z.string().uuid(),

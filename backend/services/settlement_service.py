@@ -9,7 +9,7 @@ from clickhouse_connect.driver import Client
 
 from ..observability import get_tracer, settlement_duration_histogram, settlements_total
 from ..schemas import TxReason
-from . import vote_service
+from . import round_insight_service, vote_service
 
 _tracer = get_tracer(__name__)
 
@@ -143,6 +143,20 @@ def _settle_round_inner(client, round_id, span) -> dict:
 
     # 7. Update source stats
     _update_source_stats(client, source_id)
+
+    try:
+        round_insight_service.generate_and_store_round_insight(
+            client,
+            round_id=round_id,
+            article_id=rnd["article_id"],
+            result=result,
+            total_credits_staked=total_pool,
+            credible_credits=int(odds["credible_credits"]),
+            not_credible_credits=int(odds["not_credible_credits"]),
+        )
+    except Exception:
+        # Insight generation must never block settlement or payouts.
+        pass
 
     return {
         "round_id": str(round_id),

@@ -12,6 +12,15 @@ from ..bots.profiles import BOT_PROFILES
 from . import actor_service
 
 
+def _ensure_utc(value: datetime | object) -> datetime:
+    """Normalize ClickHouse timestamps to timezone-aware UTC datetimes."""
+    if not isinstance(value, datetime):
+        return datetime.now(timezone.utc)
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def get_online_count(client: Client) -> dict:
     """Return estimated online user count: recent human activity + active bots."""
     since = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime(
@@ -79,7 +88,7 @@ async def stream_global_activity(
             (vote_id, article_id, round_id, user_id, username, bot_profile_key,
              vote_choice, credits_staked, voted_at) = row
 
-            ts = voted_at if isinstance(voted_at, datetime) else datetime.now(timezone.utc)
+            ts = _ensure_utc(voted_at)
             if ts > max_ts:
                 max_ts = ts
 
@@ -116,7 +125,7 @@ async def stream_global_activity(
         for row in comment_result.result_rows:
             (comment_id, article_id, user_id, username, bot_profile_key, content, created_at) = row
 
-            ts = created_at if isinstance(created_at, datetime) else datetime.now(timezone.utc)
+            ts = _ensure_utc(created_at)
             if ts > max_ts:
                 max_ts = ts
 

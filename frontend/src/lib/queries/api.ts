@@ -1,10 +1,12 @@
 import axios from "axios";
 import {
   CommentSchema,
+  RoundInsightSchema,
   RoundVoteDetailSchema,
   coerceTopic,
   type Topic,
   type Round,
+  type RoundInsight,
   type Article,
   type Comment,
   type RoundVoteDetail,
@@ -207,6 +209,22 @@ export const api = {
       .then((r) => flattenRound(r.data))
       .catch(() => null),
 
+  getRoundInsight: (roundId: string): Promise<RoundInsight> =>
+    http
+      .get(`/settlement/${roundId}/insight`)
+      .then((r) => RoundInsightSchema.parse(r.data))
+      .catch(() =>
+        RoundInsightSchema.parse({
+          status: "unavailable",
+          majority_side: null,
+          snippet: null,
+          majority_explanation: null,
+          outcome_explanation: null,
+          look_out_for: [],
+          signal_cards: [],
+        })
+      ),
+
   // ── Back-sources ──
   getArticleBackSources: (articleId: string): Promise<unknown[]> =>
     http
@@ -217,7 +235,10 @@ export const api = {
   // ── Sources ──
   getSources: (): Promise<unknown[]> =>
     http.get("/sources").then((r) => r.data),
-  getSource: (_id: string): Promise<unknown | null> => Promise.resolve(null),
+  getSource: (id: string): Promise<unknown | null> => {
+    void id;
+    return Promise.resolve(null);
+  },
 
   // ── Comments ──
   getCommentsForArticle: (articleId: string): Promise<Comment[]> =>
@@ -226,8 +247,10 @@ export const api = {
       .then((r) => CommentSchema.array().parse(r.data))
       .catch(() => []),
 
-  getRecentComments: (_limit: number): Promise<Comment[]> =>
-    Promise.resolve([]),
+  getRecentComments: (limit: number): Promise<Comment[]> => {
+    void limit;
+    return Promise.resolve([]);
+  },
 
   // ── Online count ──
   getOnlineCount: (): Promise<{ online_users: number; human_users: number; agent_count: number }> =>

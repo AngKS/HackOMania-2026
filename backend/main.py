@@ -20,6 +20,13 @@ ROUND_INTERVAL_SECONDS = int(os.getenv("ROUND_INTERVAL_SECONDS", "10"))
 MAX_CONCURRENT_ROUNDS = int(os.getenv("MAX_CONCURRENT_ROUNDS", "30"))
 
 
+def _env_flag(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 async def _auto_close_and_settle(app: FastAPI):
     """Background task: two-phase round lifecycle.
 
@@ -155,20 +162,35 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.error("Failed to connect to ClickHouse", exc_info=True)
 
-    settle_task = asyncio.create_task(_auto_close_and_settle(app))
-    round_task = asyncio.create_task(_auto_create_rounds(app))
+    settle_task = None
+    if _env_flag("ENABLE_AUTO_SETTLEMENT", True):
+        settle_task = asyncio.create_task(_auto_close_and_settle(app))
+        logger.info("Auto-settlement enabled.")
+    else:
+        logger.info("Auto-settlement disabled.")
+
+    round_task = None
+    if _env_flag("ENABLE_ROUND_SCHEDULER", True):
+        round_task = asyncio.create_task(_auto_create_rounds(app))
+        logger.info("Round scheduler enabled.")
+    else:
+        logger.info("Round scheduler disabled.")
 
     bot_task = None
-    if os.getenv("ENABLE_BOT_AGENTS", "true").lower() == "true":
+    if _env_flag("ENABLE_BOT_AGENTS", False):
         from .bots.bot_loop import bot_voting_loop
 
         bot_task = asyncio.create_task(bot_voting_loop(app))
         logger.info("Bot agents enabled — background loop started.")
+    else:
+        logger.info("Bot agents disabled.")
 
     yield
 
-    settle_task.cancel()
-    round_task.cancel()
+    if settle_task is not None:
+        settle_task.cancel()
+    if round_task is not None:
+        round_task.cancel()
     if bot_task is not None:
         bot_task.cancel()
         from .bots.tracing import flush_langfuse
@@ -201,6 +223,11 @@ app.include_router(settlement.router)
 app.include_router(sources.router)
 app.include_router(summary.router)
 app.include_router(users.router)
+
+
+@app.get("/healthz")
+async def healthz():
+    return {"status": "ok"}
 
 
 @app.get("/system/db-check")

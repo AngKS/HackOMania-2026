@@ -7,6 +7,7 @@ export {
   useActiveRounds,
   useSettledRounds,
   useRoundForArticle,
+  useRoundInsight,
 } from "./rounds";
 export { useSources, useSource } from "./sources";
 export { useCommentsForArticle, useRecentComments } from "./comments";

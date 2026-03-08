@@ -68,11 +68,17 @@ def _setup_logging() -> None:
         "[%(asctime)s] %(levelname)s %(name)s — %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
-    handler = logging.StreamHandler()
-    handler.setFormatter(fmt)
-
     root = logging.getLogger()
     root.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
+
+    for handler in root.handlers:
+        if getattr(handler, "_truthstake_handler", False):
+            handler.setFormatter(fmt)
+            return
+
+    handler = logging.StreamHandler()
+    handler.setFormatter(fmt)
+    handler._truthstake_handler = True
     root.addHandler(handler)
 
 

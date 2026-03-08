@@ -23,6 +23,24 @@ TruthStake flips the script by hiding the source and making you put your money w
 
 The result: users develop real media literacy skills through **active practice** and **financial-style consequences**, not passive reading.
 
+## Product Screenshots
+
+### Home Feed
+
+![TruthStake home feed](./assets/home.png)
+
+### Blind Article View
+
+![TruthStake blind article view](./assets/article-detail.png)
+
+### Vote Flow
+
+![TruthStake vote flow confirmation](./assets/vote-flow.png)
+
+### Profile Analytics
+
+![TruthStake profile analytics dashboard](./assets/profile-analytics.png)
+
 ## How It Works
 
 ```

@@ -200,6 +200,25 @@ def _create_transactional_tables(client):
         ORDER BY (comment_id, user_id)
     """)
 
+    client.command("""
+        CREATE TABLE IF NOT EXISTS round_education_insights (
+            round_id UUID CODEC(ZSTD(1)),
+            article_id UUID CODEC(ZSTD(1)),
+            status LowCardinality(String) DEFAULT 'unavailable' CODEC(ZSTD(1)),
+            majority_side LowCardinality(String) DEFAULT '' CODEC(ZSTD(1)),
+            snippet String DEFAULT '' CODEC(ZSTD(3)),
+            majority_explanation String DEFAULT '' CODEC(ZSTD(3)),
+            outcome_explanation String DEFAULT '' CODEC(ZSTD(3)),
+            look_out_for Array(String) DEFAULT [] CODEC(ZSTD(1)),
+            signal_cards_json String DEFAULT '[]' CODEC(ZSTD(3)),
+            model LowCardinality(String) DEFAULT '' CODEC(ZSTD(1)),
+            prompt_version LowCardinality(String) DEFAULT '' CODEC(ZSTD(1)),
+            generated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
+            error_message String DEFAULT '' CODEC(ZSTD(3))
+        ) ENGINE = ReplacingMergeTree(generated_at)
+        ORDER BY round_id
+    """)
+
 
 # ── Analytics tables ──────────────────────────────────────────────────
 
