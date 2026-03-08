@@ -12,6 +12,7 @@ import httpx
 from firecrawl import FirecrawlApp
 
 from clickhouse import get_clickhouse_client, setup_clickhouse_tables
+from services.llm_service import generate_tags
 
 
 # ── Site configuration ────────────────────────────────────────────────
@@ -185,7 +186,7 @@ def insert_articles(client, articles: list[dict]):
     if not articles:
         return
     columns = ["article_id", "headline", "article_text", "article_url", "source_id",
-                "is_synthetic", "published_date", "created_at", "updated_at"]
+                "is_synthetic", "tags", "published_date", "created_at", "updated_at"]
     data = [[a[c] for c in columns] for a in articles]
     client.insert("articles", data, column_names=columns)
 
@@ -308,6 +309,7 @@ def scrape_all(articles_per_site: int = ARTICLES_PER_SITE, site_filter: list[str
 
             now = _now()
             article_id = uuid.uuid4()
+            tags = generate_tags(parsed["headline"], parsed["article_text"])
             article_record = {
                 "article_id": article_id,
                 "headline": parsed["headline"],
@@ -315,6 +317,7 @@ def scrape_all(articles_per_site: int = ARTICLES_PER_SITE, site_filter: list[str
                 "article_url": parsed["article_url"],
                 "source_id": source_id,
                 "is_synthetic": 0,
+                "tags": tags,
                 "published_date": parsed["published_date"],
                 "created_at": now,
                 "updated_at": now,
@@ -540,6 +543,7 @@ def scrape_micronews_singapore(limit: int = 25):
 
         now = _now()
         article_id = uuid.uuid4()
+        tags = generate_tags(entry["title"], markdown)
         article_record = {
             "article_id": article_id,
             "headline": entry["title"],  # Use feed title (more reliable)
@@ -547,6 +551,7 @@ def scrape_micronews_singapore(limit: int = 25):
             "article_url": entry["url"],
             "source_id": source_id,
             "is_synthetic": 0,
+            "tags": tags,
             "published_date": entry["published_date"],
             "created_at": now,
             "updated_at": now,
@@ -778,6 +783,7 @@ def scrape_coconuts_covid(limit: int = 30):
 
         now = _now()
         article_id = uuid.uuid4()
+        tags = generate_tags(headline, markdown)
         article_record = {
             "article_id": article_id,
             "headline": headline,
@@ -785,6 +791,7 @@ def scrape_coconuts_covid(limit: int = 30):
             "article_url": entry["url"],
             "source_id": source_id,
             "is_synthetic": 0,
+            "tags": tags,
             "published_date": published_date,
             "created_at": now,
             "updated_at": now,

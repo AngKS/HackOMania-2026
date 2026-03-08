@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Crimson_Pro, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
-import { BottomNav } from "@/components/bottom-nav";
+import { Toaster } from "sonner";
+import { LiveRoundBanner } from "@/components/live-round-banner";
+import { TopNav } from "@/components/top-nav";
+import { Providers } from "@/components/providers";
+import { AdminFab } from "@/components/admin-fab";
+import { ActivityToasts } from "@/components/activity-toasts";
 import "./globals.css";
 
 const crimsonPro = Crimson_Pro({
@@ -46,8 +51,16 @@ export default function RootLayout({
       <body
         className={`${crimsonPro.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} font-sans antialiased`}
       >
-        <div className="pb-16">{children}</div>
-        <BottomNav />
+        <Providers>
+          <TopNav />
+          <div className="pt-14 sm:pt-14">
+            <LiveRoundBanner />
+            {children}
+          </div>
+          <AdminFab />
+          <ActivityToasts />
+          <Toaster position="bottom-right" visibleToasts={3} duration={5000} />
+        </Providers>
       </body>
     </html>
   );

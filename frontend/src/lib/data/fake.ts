@@ -55,6 +55,175 @@ export const SOURCES: Source[] = [
   },
 ];
 
+// ── Publishers for onboarding (SG + International) ──
+export type Publisher = {
+  id: string;
+  name: string;
+  region: "sg" | "international";
+  credibility: number; // 0-100
+  sector: "sg_news" | "international" | "tech_science" | "politics_opinion";
+};
+
+export const PUBLISHERS: Publisher[] = [
+  // Singapore
+  { id: "pub-st", name: "The Straits Times", region: "sg", credibility: 88, sector: "sg_news" },
+  { id: "pub-cna", name: "CNA", region: "sg", credibility: 85, sector: "sg_news" },
+  { id: "pub-ms", name: "Mothership", region: "sg", credibility: 65, sector: "sg_news" },
+  { id: "pub-today", name: "TODAY", region: "sg", credibility: 72, sector: "sg_news" },
+  { id: "pub-tnp", name: "The New Paper", region: "sg", credibility: 60, sector: "sg_news" },
+  { id: "pub-zb", name: "Zaobao", region: "sg", credibility: 80, sector: "sg_news" },
+  // International
+  { id: "pub-reuters", name: "Reuters", region: "international", credibility: 92, sector: "international" },
+  { id: "pub-bbc", name: "BBC", region: "international", credibility: 87, sector: "international" },
+  { id: "pub-ap", name: "AP News", region: "international", credibility: 90, sector: "international" },
+  { id: "pub-nyt", name: "New York Times", region: "international", credibility: 78, sector: "international" },
+  { id: "pub-cnn", name: "CNN", region: "international", credibility: 62, sector: "international" },
+  { id: "pub-guardian", name: "The Guardian", region: "international", credibility: 75, sector: "politics_opinion" },
+  { id: "pub-alj", name: "Al Jazeera", region: "international", credibility: 70, sector: "politics_opinion" },
+  { id: "pub-fox", name: "Fox News", region: "international", credibility: 40, sector: "politics_opinion" },
+  { id: "pub-scmp", name: "SCMP", region: "international", credibility: 68, sector: "politics_opinion" },
+  { id: "pub-nature", name: "Nature", region: "international", credibility: 95, sector: "tech_science" },
+  { id: "pub-wired", name: "Wired", region: "international", credibility: 72, sector: "tech_science" },
+  { id: "pub-tc", name: "TechCrunch", region: "international", credibility: 68, sector: "tech_science" },
+  { id: "pub-sciam", name: "Scientific American", region: "international", credibility: 88, sector: "tech_science" },
+];
+
+// ── Source Credibility Map Data ──
+export type MapSector =
+  | "tech_science"
+  | "politics_opinion"
+  | "business_finance"
+  | "health_wellness"
+  | "entertainment"
+  | "lifestyle"
+  | "environment";
+
+export type MapSectorConfig = {
+  label: string;
+  color: string;       // bubble fill accent
+  bgColor: string;     // sector background tint
+};
+
+export const SECTOR_CONFIG: Record<MapSector, MapSectorConfig> = {
+  tech_science:      { label: "Technology & Science",  color: "#0D9488", bgColor: "#CCFBF1" },
+  politics_opinion:  { label: "Politics & Opinion",    color: "#0D9488", bgColor: "#CCFBF1" },
+  business_finance:  { label: "Business & Finance",    color: "#0D9488", bgColor: "#CCFBF1" },
+  health_wellness:   { label: "Health & Wellness",     color: "#0D9488", bgColor: "#CCFBF1" },
+  entertainment:     { label: "Entertainment",         color: "#C2724A", bgColor: "#FEF3C7" },
+  lifestyle:         { label: "Lifestyle",             color: "#0D9488", bgColor: "#CCFBF1" },
+  environment:       { label: "Environment",           color: "#0D9488", bgColor: "#CCFBF1" },
+};
+
+export type MapPublisher = {
+  id: string;
+  name: string;
+  shortName: string;
+  credibility: number; // 0-100 (negative = low trust shown as is)
+  sector: MapSector;
+};
+
+export const MAP_PUBLISHERS: MapPublisher[] = [
+  // Technology & Science
+  { id: "m-reuters",   name: "Reuters",               shortName: "Reuters",   credibility: 94, sector: "tech_science" },
+  { id: "m-apnews",    name: "AP News",                shortName: "AP News",   credibility: 91, sector: "tech_science" },
+  { id: "m-bbc",       name: "BBC",                    shortName: "BBC",       credibility: 88, sector: "tech_science" },
+  { id: "m-npr",       name: "NPR",                    shortName: "NPR",       credibility: 43, sector: "tech_science" },
+  { id: "m-wired",     name: "Wired",                  shortName: "Wired",     credibility: 82, sector: "tech_science" },
+  { id: "m-verge",     name: "The Verge",              shortName: "Verge",     credibility: 85, sector: "tech_science" },
+  { id: "m-tc",        name: "TechCrunch",             shortName: "TC",        credibility: 26, sector: "tech_science" },
+  { id: "m-ars",       name: "Ars Technica",           shortName: "Ars",       credibility: 80, sector: "tech_science" },
+  { id: "m-cnet",      name: "CNET",                   shortName: "CNET",      credibility: 81, sector: "tech_science" },
+  { id: "m-sciam",     name: "Scientific American",    shortName: "SciAm",     credibility: 88, sector: "tech_science" },
+  { id: "m-mit",       name: "MIT Tech Review",        shortName: "MIT",       credibility: 87, sector: "tech_science" },
+  { id: "m-zdnet",     name: "ZDNet",                  shortName: "ZDNet",     credibility: 75, sector: "tech_science" },
+  { id: "m-engadget",  name: "Engadget",               shortName: "Engd.",     credibility: 38, sector: "tech_science" },
+  { id: "m-gizmodo",   name: "Gizmodo",                shortName: "Glz.",      credibility: 33, sector: "tech_science" },
+  { id: "m-tnw",       name: "The Next Web",           shortName: "TNW",       credibility: 46, sector: "tech_science" },
+  { id: "m-nature",    name: "Nature",                 shortName: "Nat.",      credibility: 41, sector: "tech_science" },
+
+  // Politics & Opinion
+  { id: "m-straitstimes", name: "Straits Times",       shortName: "Straits T.", credibility: 29, sector: "politics_opinion" },
+  { id: "m-guardian",  name: "The Guardian",           shortName: "Guardian",  credibility: 77, sector: "politics_opinion" },
+  { id: "m-aljazeera", name: "Al Jazeera",             shortName: "Al Jaz.",   credibility: 71, sector: "politics_opinion" },
+  { id: "m-fox",       name: "Fox News",               shortName: "Fox",       credibility: 22, sector: "politics_opinion" },
+  { id: "m-cnn",       name: "CNN",                    shortName: "CNN",       credibility: 41, sector: "politics_opinion" },
+  { id: "m-scmp",      name: "SCMP",                   shortName: "SCMP",      credibility: 30, sector: "politics_opinion" },
+  { id: "m-msn",       name: "MSN News",               shortName: "MSN",       credibility: 29, sector: "politics_opinion" },
+  { id: "m-politico",  name: "Politico",               shortName: "Pol.",      credibility: 23, sector: "politics_opinion" },
+  { id: "m-rt",        name: "RT",                     shortName: "RT",        credibility: 18, sector: "politics_opinion" },
+
+  // Business & Finance
+  { id: "m-bloomberg", name: "Bloomberg",              shortName: "Bloom.",    credibility: 91, sector: "business_finance" },
+  { id: "m-wsj",       name: "Wall Street Journal",    shortName: "WSJ",       credibility: 48, sector: "business_finance" },
+  { id: "m-ft",        name: "Financial Times",        shortName: "FT",        credibility: 86, sector: "business_finance" },
+  { id: "m-forbes",    name: "Forbes",                 shortName: "Forbes",    credibility: 82, sector: "business_finance" },
+  { id: "m-economist", name: "The Economist",          shortName: "Econ.",     credibility: 73, sector: "business_finance" },
+  { id: "m-cnbc",      name: "CNBC",                   shortName: "CNBC",      credibility: 44, sector: "business_finance" },
+  { id: "m-nikkei",    name: "Nikkei",                 shortName: "Nik.",      credibility: 72, sector: "business_finance" },
+  { id: "m-inc",       name: "Inc. Magazine",          shortName: "Inc.",      credibility: 58, sector: "business_finance" },
+
+  // Health & Wellness
+  { id: "m-who",       name: "WHO",                    shortName: "WHO",       credibility: 92, sector: "health_wellness" },
+  { id: "m-webmd",     name: "WebMD",                  shortName: "WebMD",     credibility: 88, sector: "health_wellness" },
+  { id: "m-mayo",      name: "Mayo Clinic",            shortName: "Mayo",      credibility: 90, sector: "health_wellness" },
+  { id: "m-healthline",name: "Healthline",             shortName: "H.Line",    credibility: 91, sector: "health_wellness" },
+  { id: "m-nih",       name: "NIH",                    shortName: "NIH",       credibility: 95, sector: "health_wellness" },
+  { id: "m-mint",      name: "Mint Health",            shortName: "MINT",      credibility: 64, sector: "health_wellness" },
+  { id: "m-lancet",    name: "The Lancet",             shortName: "Lancet",    credibility: 91, sector: "health_wellness" },
+  { id: "m-draxe",     name: "Dr. Axe",                shortName: "Dr.Ax",     credibility: 27, sector: "health_wellness" },
+  { id: "m-neim",      name: "NEIM",                   shortName: "NEIM",      credibility: 91, sector: "health_wellness" },
+  { id: "m-cdc",       name: "CDC",                    shortName: "CDC",       credibility: 88, sector: "health_wellness" },
+
+  // Entertainment
+  { id: "m-variety",   name: "Variety",                shortName: "Variety",   credibility: 84, sector: "entertainment" },
+  { id: "m-thr",       name: "The Hollywood Reporter", shortName: "THR",       credibility: 85, sector: "entertainment" },
+  { id: "m-ew",        name: "Entertainment Weekly",   shortName: "EW",        credibility: 76, sector: "entertainment" },
+  { id: "m-tmz",       name: "TMZ",                    shortName: "TMZ",       credibility: 39, sector: "entertainment" },
+  { id: "m-buzzfeed",  name: "BuzzFeed",               shortName: "Buzz",      credibility: 28, sector: "entertainment" },
+  { id: "m-ign",       name: "IGN",                    shortName: "IGN",       credibility: 76, sector: "entertainment" },
+  { id: "m-people",    name: "People",                 shortName: "People",    credibility: 65, sector: "entertainment" },
+  { id: "m-vulture",   name: "Vulture",                shortName: "Vultr",     credibility: 9,  sector: "entertainment" },
+  { id: "m-el",        name: "Entertainment Tonight",  shortName: "ET",        credibility: 31, sector: "entertainment" },
+  { id: "m-polygon",   name: "Polygon",                shortName: "Polyg.",    credibility: 74, sector: "entertainment" },
+  { id: "m-av",        name: "The A.V. Club",          shortName: "AV",        credibility: 74, sector: "entertainment" },
+  { id: "m-db",        name: "Deadline",               shortName: "D8",        credibility: 79, sector: "entertainment" },
+
+  // Lifestyle
+  { id: "m-vogue",     name: "Vogue",                  shortName: "Vogue",     credibility: 81, sector: "lifestyle" },
+  { id: "m-gq",        name: "GQ",                     shortName: "GQ",        credibility: 55, sector: "lifestyle" },
+  { id: "m-elle",      name: "Elle",                   shortName: "Elle",      credibility: 77, sector: "lifestyle" },
+  { id: "m-esquire",   name: "Esquire",                shortName: "Esqr",      credibility: 49, sector: "lifestyle" },
+  { id: "m-hbazaar",   name: "Harper's Bazaar",        shortName: "H.Bz",      credibility: 67, sector: "lifestyle" },
+  { id: "m-tatler",    name: "Tatler",                 shortName: "Tat.",      credibility: 62, sector: "lifestyle" },
+  { id: "m-canoo",     name: "Condé Nast",             shortName: "Cano.",     credibility: 52, sector: "lifestyle" },
+  { id: "m-instyle",   name: "InStyle",                shortName: "InSl.",     credibility: 61, sector: "lifestyle" },
+
+  // Environment
+  { id: "m-natgeo",    name: "National Geographic",    shortName: "Nat Geo",   credibility: 89, sector: "environment" },
+  { id: "m-dmail",     name: "Daily Mail",             shortName: "D.Mail",    credibility: 38, sector: "environment" },
+  { id: "m-esci",      name: "Earth Science",          shortName: "E.Sci",     credibility: 84, sector: "environment" },
+  { id: "m-grnpeace",  name: "Greenpeace",             shortName: "GrPce",     credibility: 47, sector: "environment" },
+  { id: "m-cnn-env",   name: "CNN Climate",            shortName: "CNN",       credibility: 76, sector: "environment" },
+];
+
+// ── Languages ──
+export type Language = {
+  code: string;
+  name: string;
+  nativeName: string;
+  flag: string;
+};
+
+export const LANGUAGES: Language[] = [
+  { code: "en", name: "English", nativeName: "English", flag: "\uD83C\uDDEC\uD83C\uDDE7" },
+  { code: "zh", name: "Chinese", nativeName: "\u4E2D\u6587", flag: "\uD83C\uDDE8\uD83C\uDDF3" },
+  { code: "ms", name: "Malay", nativeName: "Bahasa Melayu", flag: "\uD83C\uDDF2\uD83C\uDDFE" },
+  { code: "ta", name: "Tamil", nativeName: "\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD", flag: "\uD83C\uDDEE\uD83C\uDDF3" },
+  { code: "ja", name: "Japanese", nativeName: "\u65E5\u672C\u8A9E", flag: "\uD83C\uDDEF\uD83C\uDDF5" },
+  { code: "ko", name: "Korean", nativeName: "\uD55C\uAD6D\uC5B4", flag: "\uD83C\uDDF0\uD83C\uDDF7" },
+  { code: "hi", name: "Hindi", nativeName: "\u0939\u093F\u0928\u094D\u0926\u0940", flag: "\uD83C\uDDEE\uD83C\uDDF3" },
+];
+
 // ── Articles ──
 const now = new Date();
 const hoursFromNow = (h: number) => new Date(now.getTime() + h * 3600000).toISOString();
@@ -237,6 +406,15 @@ Despite the debunking, the post continues to circulate and has already influence
     image_url: "/images/trending-5g.jpg",
     published_date: hoursAgo(1),
   },
+  {
+    article_id: "a9000000-0000-0000-0000-000000000009",
+    headline: "New Study Links Regular Exercise to Significant Cognitive Improvements in Adults",
+    article_text: `A comprehensive study published in The Lancet has found that adults who engage in at least 150 minutes of moderate exercise per week show measurable improvements in cognitive function, memory retention, and problem-solving abilities.`,
+    source_id: "s4000000-0000-0000-0000-000000000004",
+    topic: "health",
+    image_url: "/images/health-exercise.jpg",
+    published_date: hoursAgo(5),
+  },
 ];
 
 // ── Rounds (market windows) ──
@@ -251,7 +429,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 4250,
     credible_credits: 2800,
     not_credible_credits: 1450,
-    tallies: { credible: 1800, mostly_credible: 1000, misleading: 650, not_credible: 500, satire: 300 },
+    tallies: { credible: 2800, not_credible: 1450 },
   },
   {
     round_id: "r2000000-0000-0000-0000-000000000002",
@@ -263,7 +441,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 3100,
     credible_credits: 1700,
     not_credible_credits: 1400,
-    tallies: { credible: 1200, mostly_credible: 500, misleading: 400, not_credible: 800, satire: 200 },
+    tallies: { credible: 1700, not_credible: 1400 },
   },
   {
     round_id: "r3000000-0000-0000-0000-000000000003",
@@ -275,7 +453,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 5800,
     credible_credits: 2900,
     not_credible_credits: 2900,
-    tallies: { credible: 1800, mostly_credible: 1100, misleading: 1200, not_credible: 1400, satire: 300 },
+    tallies: { credible: 2900, not_credible: 2900 },
   },
   {
     round_id: "r4000000-0000-0000-0000-000000000004",
@@ -287,7 +465,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 7200,
     credible_credits: 2200,
     not_credible_credits: 5000,
-    tallies: { credible: 600, mostly_credible: 400, misleading: 2800, not_credible: 2200, satire: 1200 },
+    tallies: { credible: 2200, not_credible: 5000 },
   },
   {
     round_id: "r5000000-0000-0000-0000-000000000005",
@@ -299,7 +477,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 1800,
     credible_credits: 1200,
     not_credible_credits: 600,
-    tallies: { credible: 800, mostly_credible: 400, misleading: 200, not_credible: 300, satire: 100 },
+    tallies: { credible: 1200, not_credible: 600 },
   },
   {
     round_id: "r6000000-0000-0000-0000-000000000006",
@@ -311,7 +489,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 3400,
     credible_credits: 2500,
     not_credible_credits: 900,
-    tallies: { credible: 1600, mostly_credible: 900, misleading: 400, not_credible: 300, satire: 200 },
+    tallies: { credible: 2500, not_credible: 900 },
   },
   {
     round_id: "r7000000-0000-0000-0000-000000000007",
@@ -323,7 +501,7 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 6100,
     credible_credits: 4500,
     not_credible_credits: 1600,
-    tallies: { credible: 3200, mostly_credible: 1300, misleading: 600, not_credible: 700, satire: 300 },
+    tallies: { credible: 4500, not_credible: 1600 },
   },
   {
     round_id: "r8000000-0000-0000-0000-000000000008",
@@ -335,7 +513,19 @@ export const ROUNDS: Round[] = [
     total_credits_staked: 8900,
     credible_credits: 3200,
     not_credible_credits: 5700,
-    tallies: { credible: 1200, mostly_credible: 800, misleading: 2400, not_credible: 3300, satire: 1200 },
+    tallies: { credible: 3200, not_credible: 5700 },
+  },
+  {
+    round_id: "r9000000-0000-0000-0000-000000000009",
+    article_id: "a9000000-0000-0000-0000-000000000009",
+    opens_at: hoursAgo(8),
+    closes_at: hoursAgo(5),
+    status: "settled",
+    result: "credible",
+    total_credits_staked: 2200,
+    credible_credits: 1800,
+    not_credible_credits: 400,
+    tallies: { credible: 1800, not_credible: 400 },
   },
 ];
 
@@ -347,8 +537,8 @@ export const USER_VOTES: Vote[] = [
     article_id: "a7000000-0000-0000-0000-000000000007",
     user_id: "u1000000-0000-0000-0000-000000000001",
     vote_choice: "credible",
-    credits_staked: 50,
-    payout_received: 68,
+    credits_staked: 100,
+    payout_received: 165,
     is_correct: true,
     voted_at: hoursAgo(5),
   },
@@ -358,10 +548,21 @@ export const USER_VOTES: Vote[] = [
     article_id: "a8000000-0000-0000-0000-000000000008",
     user_id: "u1000000-0000-0000-0000-000000000001",
     vote_choice: "credible",
-    credits_staked: 30,
+    credits_staked: 50,
     payout_received: 0,
     is_correct: false,
     voted_at: hoursAgo(4),
+  },
+  {
+    vote_id: "v3000000-0000-0000-0000-000000000003",
+    round_id: "r9000000-0000-0000-0000-000000000009",
+    article_id: "a9000000-0000-0000-0000-000000000009",
+    user_id: "u1000000-0000-0000-0000-000000000001",
+    vote_choice: "credible",
+    credits_staked: 10,
+    payout_received: 37,
+    is_correct: true,
+    voted_at: hoursAgo(7),
   },
 ];
 
@@ -428,7 +629,6 @@ export const CURRENT_USER: User = {
   ],
 };
 
-// ── Helper lookups ──
 export function getArticle(id: string): Article | undefined {
   return ARTICLES.find((a) => a.article_id === id);
 }

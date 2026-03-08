@@ -89,6 +89,40 @@ def _create_transactional_tables(client):
     # Migrate existing tables that may lack new columns
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub String CODEC(LZ4HC) AFTER user_id")
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS picture_url Nullable(String) CODEC(LZ4HC) AFTER email")
+    client.command("ALTER TABLE articles ADD COLUMN IF NOT EXISTS tags Array(String) DEFAULT [] CODEC(ZSTD(1)) AFTER is_synthetic")
+
+    client.command("""
+        CREATE TABLE IF NOT EXISTS bots (
+            user_id UUID CODEC(ZSTD(1)),
+            profile_key LowCardinality(String) CODEC(ZSTD(1)),
+            provider LowCardinality(String) CODEC(ZSTD(1)),
+            model LowCardinality(String) CODEC(ZSTD(1)),
+            risk_level LowCardinality(String) CODEC(ZSTD(1)),
+            stake_min UInt16 DEFAULT 1 CODEC(T64, ZSTD(1)),
+            stake_max UInt16 DEFAULT 1 CODEC(T64, ZSTD(1)),
+            participation_rate Float32 DEFAULT 0.0 CODEC(Gorilla, ZSTD(1)),
+            comment_style LowCardinality(String) DEFAULT '' CODEC(ZSTD(1)),
+            comment_susceptibility Float32 DEFAULT 0.0 CODEC(Gorilla, ZSTD(1)),
+            is_active UInt8 DEFAULT 1 CODEC(T64, ZSTD(1)),
+            disabled_at Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)),
+            last_action_at Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)),
+            created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
+            updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
+        ) ENGINE = ReplacingMergeTree(updated_at)
+        ORDER BY user_id
+    """)
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS profile_key LowCardinality(String) CODEC(ZSTD(1)) AFTER user_id")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS provider LowCardinality(String) CODEC(ZSTD(1)) AFTER profile_key")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS model LowCardinality(String) CODEC(ZSTD(1)) AFTER provider")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS risk_level LowCardinality(String) CODEC(ZSTD(1)) AFTER model")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS stake_min UInt16 DEFAULT 1 CODEC(T64, ZSTD(1)) AFTER risk_level")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS stake_max UInt16 DEFAULT 1 CODEC(T64, ZSTD(1)) AFTER stake_min")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS participation_rate Float32 DEFAULT 0.0 CODEC(Gorilla, ZSTD(1)) AFTER stake_max")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS comment_style LowCardinality(String) DEFAULT '' CODEC(ZSTD(1)) AFTER participation_rate")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS comment_susceptibility Float32 DEFAULT 0.0 CODEC(Gorilla, ZSTD(1)) AFTER comment_style")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS is_active UInt8 DEFAULT 1 CODEC(T64, ZSTD(1)) AFTER comment_susceptibility")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS disabled_at Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)) AFTER is_active")
+    client.command("ALTER TABLE bots ADD COLUMN IF NOT EXISTS last_action_at Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)) AFTER disabled_at")
 
     client.command("""
         CREATE TABLE IF NOT EXISTS credit_transactions (

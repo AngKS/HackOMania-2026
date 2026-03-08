@@ -24,6 +24,16 @@ async def get_my_profile(
     return user
 
 
+@router.get("/me/transactions")
+async def get_my_transactions(
+    request: Request,
+    user_id: uuid.UUID = Depends(get_current_user_id),
+):
+    """Return the authenticated user's credit transaction history."""
+    client = request.app.state.ch_client
+    return user_service.get_user_transactions(client, user_id)
+
+
 @router.get("/me/stats")
 async def get_my_stats(
     request: Request,

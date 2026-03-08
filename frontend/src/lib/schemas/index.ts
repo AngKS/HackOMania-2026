@@ -16,8 +16,17 @@ export const TopicSchema = z.enum([
   "entertainment",
   "sports",
   "environment",
+  "education",
+  "food",
+  "travel",
+  "gaming",
+  "property",
+  "law",
+  "transport",
+  "arts",
 ]);
 export type Topic = z.infer<typeof TopicSchema>;
+const TopicWithFallbackSchema = TopicSchema.catch("news");
 
 export const TOPIC_LABELS: Record<Topic, string> = {
   trending: "Trending",
@@ -35,6 +44,14 @@ export const TOPIC_LABELS: Record<Topic, string> = {
   entertainment: "Entertainment",
   sports: "Sports",
   environment: "Environment",
+  education: "Education",
+  food: "Food",
+  travel: "Travel",
+  gaming: "Gaming",
+  property: "Property",
+  law: "Law",
+  transport: "Transport",
+  arts: "Arts",
 };
 
 export const TOPIC_COLORS: Record<Topic, string> = {
@@ -53,17 +70,30 @@ export const TOPIC_COLORS: Record<Topic, string> = {
   entertainment: "bg-pink-500/20 text-pink-400",
   sports: "bg-lime-500/20 text-lime-400",
   environment: "bg-teal-500/20 text-teal-400",
+  education: "bg-blue-600/20 text-blue-500",
+  food: "bg-yellow-500/20 text-yellow-500",
+  travel: "bg-sky-600/20 text-sky-500",
+  gaming: "bg-fuchsia-500/20 text-fuchsia-400",
+  property: "bg-stone-500/20 text-stone-400",
+  law: "bg-slate-500/20 text-slate-400",
+  transport: "bg-zinc-500/20 text-zinc-400",
+  arts: "bg-rose-400/20 text-rose-300",
 };
+
+export function coerceTopic(value: unknown): Topic {
+  return TopicWithFallbackSchema.parse(value);
+}
+
+export function getTopicLabel(topic: string): string {
+  return TOPIC_LABELS[coerceTopic(topic)];
+}
 
 export const RoundStatusSchema = z.enum(["open", "closed", "settled"]);
 export type RoundStatus = z.infer<typeof RoundStatusSchema>;
 
 export const VoteChoiceSchema = z.enum([
   "credible",
-  "mostly_credible",
-  "misleading",
   "not_credible",
-  "satire",
 ]);
 export type VoteChoice = z.infer<typeof VoteChoiceSchema>;
 
@@ -77,29 +107,11 @@ export const VOTE_CHOICE_CONFIG: Record<
     bgColor: "bg-credible/15",
     borderColor: "border-credible",
   },
-  mostly_credible: {
-    label: "Mostly Credible",
-    color: "text-mostly-credible",
-    bgColor: "bg-mostly-credible/15",
-    borderColor: "border-mostly-credible",
-  },
-  misleading: {
-    label: "Misleading",
-    color: "text-misleading",
-    bgColor: "bg-misleading/15",
-    borderColor: "border-misleading",
-  },
   not_credible: {
     label: "Not Credible",
     color: "text-not-credible",
     bgColor: "bg-not-credible/15",
     borderColor: "border-not-credible",
-  },
-  satire: {
-    label: "Satire",
-    color: "text-satire",
-    bgColor: "bg-satire/15",
-    borderColor: "border-satire",
   },
 };
 
@@ -125,10 +137,7 @@ export type Article = z.infer<typeof ArticleSchema>;
 
 export const VoteTalliesSchema = z.object({
   credible: z.number(),
-  mostly_credible: z.number(),
-  misleading: z.number(),
   not_credible: z.number(),
-  satire: z.number(),
 });
 export type VoteTallies = z.infer<typeof VoteTalliesSchema>;
 
@@ -151,6 +160,10 @@ export const CommentSchema = z.object({
   article_id: z.string().uuid(),
   user_id: z.string().uuid(),
   username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+  parent_comment_id: z.string().uuid().nullable().optional(),
   content: z.string(),
   upvotes: z.number(),
   created_at: z.string(),
@@ -170,6 +183,23 @@ export const VoteSchema = z.object({
 });
 export type Vote = z.infer<typeof VoteSchema>;
 
+export const ActorSummarySchema = z.object({
+  user_id: z.string().uuid(),
+  username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+});
+export type ActorSummary = z.infer<typeof ActorSummarySchema>;
+
+export const RoundVoteDetailSchema = VoteSchema.extend({
+  username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+});
+export type RoundVoteDetail = z.infer<typeof RoundVoteDetailSchema>;
+
 export const CreditTransactionSchema = z.object({
   tx_id: z.string().uuid(),
   user_id: z.string().uuid(),
@@ -188,6 +218,64 @@ export const CreditTransactionSchema = z.object({
   created_at: z.string(),
 });
 export type CreditTransaction = z.infer<typeof CreditTransactionSchema>;
+
+export const RoundStreamEventSchema = z.object({
+  round_id: z.string(),
+  credible_votes: z.number(),
+  not_credible_votes: z.number(),
+  credible_credits: z.number(),
+  not_credible_credits: z.number(),
+  total_credits: z.number(),
+  total_votes: z.number(),
+  credible_pct: z.number(),
+  not_credible_pct: z.number(),
+});
+export type RoundStreamEvent = z.infer<typeof RoundStreamEventSchema>;
+
+export interface OddsDataPoint {
+  timestamp: number;
+  timeLabel: string;
+  credible_credits: number;
+  not_credible_credits: number;
+  credible_pct: number;
+  not_credible_pct: number;
+}
+
+export const ActivityVoteEventSchema = z.object({
+  type: z.literal("vote"),
+  vote_id: z.string(),
+  article_id: z.string(),
+  round_id: z.string(),
+  user_id: z.string(),
+  username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+  vote_choice: VoteChoiceSchema,
+  credits_staked: z.number(),
+  voted_at: z.string(),
+});
+export type ActivityVoteEvent = z.infer<typeof ActivityVoteEventSchema>;
+
+export const ActivityCommentEventSchema = z.object({
+  type: z.literal("comment"),
+  comment_id: z.string(),
+  article_id: z.string(),
+  user_id: z.string(),
+  username: z.string(),
+  actor_type: z.enum(["human", "bot"]),
+  is_bot: z.boolean(),
+  bot_profile_key: z.string().nullable(),
+  content: z.string(),
+  created_at: z.string(),
+});
+export type ActivityCommentEvent = z.infer<typeof ActivityCommentEventSchema>;
+
+export const ActivityEventSchema = z.discriminatedUnion("type", [
+  ActivityVoteEventSchema,
+  ActivityCommentEventSchema,
+]);
+export type ActivityEvent = z.infer<typeof ActivityEventSchema>;
 
 export const UserSchema = z.object({
   user_id: z.string().uuid(),

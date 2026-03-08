@@ -1,0 +1,578 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+  <defs>
+    <style>
+      .outer-blob { fill: none; stroke: #999; stroke-width: 2; }
+      .dark-bubble { fill: none; stroke: #666; stroke-width: 2; }
+      .medium-bubble { fill: none; stroke: #888; stroke-width: 1.5; }
+      .small-bubble { fill: none; stroke: #aaa; stroke-width: 1.2; }
+      .label { font-family: Arial, Helvetica, sans-serif; fill: #333; }
+      .label-large { font-size: 14px; font-weight: bold; }
+      .label-medium { font-size: 11px; font-weight: bold; }
+      .label-small { font-size: 9px; }
+    </style>
+  </defs>
+
+  <!-- Outer landscape blob - the entire shape boundary -->
+  <path class="outer-blob" d="
+    M 95,55
+    C 75,50 55,65 50,90
+    C 42,120 30,140 25,170
+    C 18,210 12,240 15,265
+    C 10,290 5,320 8,350
+    C 10,375 15,395 20,410
+    C 22,430 18,450 20,470
+    C 25,495 35,510 50,520
+    C 60,528 65,540 75,548
+    C 90,558 100,565 115,568
+    C 135,572 150,570 170,565
+    C 190,560 210,555 230,555
+    C 260,558 285,562 310,565
+    C 340,568 365,575 395,578
+    C 430,580 460,582 490,578
+    C 520,575 545,570 570,562
+    C 595,555 615,548 640,540
+    C 660,535 680,528 700,518
+    C 720,508 740,498 755,485
+    C 775,470 790,450 798,430
+    C 808,405 812,380 815,355
+    C 818,325 820,295 818,265
+    C 815,240 810,215 800,195
+    C 790,170 778,150 760,135
+    C 745,120 730,110 710,100
+    C 690,90 670,82 650,78
+    C 625,75 600,72 575,70
+    C 545,68 520,65 495,58
+    C 470,52 450,48 425,48
+    C 395,48 370,50 345,55
+    C 315,60 290,62 265,60
+    C 240,58 215,55 190,52
+    C 165,48 140,48 120,50
+    Z
+  "/>
+
+  <!-- Service Innovation Processes - upper-left dark region -->
+  <path class="dark-bubble" d="
+    M 150,80
+    C 120,78 95,90 85,115
+    C 78,135 75,155 80,175
+    C 82,195 88,210 100,225
+    C 112,238 128,248 148,255
+    C 168,260 188,262 210,260
+    C 235,258 255,250 275,238
+    C 295,225 310,208 318,188
+    C 325,170 328,148 322,128
+    C 316,108 305,92 288,82
+    C 270,72 248,68 225,68
+    C 200,68 175,72 150,80
+    Z
+  "/>
+  <text x="140" y="175" class="label label-large">Service Innovation</text>
+  <text x="165" y="192" class="label label-large">Processes</text>
+
+  <!-- Public Services - center area dark region -->
+  <path class="dark-bubble" d="
+    M 280,190
+    C 260,185 245,195 240,210
+    C 235,228 238,248 250,265
+    C 260,278 275,290 295,298
+    C 318,305 340,308 365,308
+    C 388,308 408,305 425,298
+    C 445,290 458,278 465,262
+    C 470,245 468,228 460,215
+    C 450,200 435,190 415,188
+    C 395,185 370,185 345,188
+    C 320,190 300,192 280,190
+    Z
+  "/>
+  <text x="295" y="262" class="label label-medium" letter-spacing="6">PUBLIC</text>
+  <text x="285" y="280" class="label label-medium" letter-spacing="4">SERVICES</text>
+
+  <!-- Service Design Practice - upper-center dark region -->
+  <path class="dark-bubble" d="
+    M 385,75
+    C 360,72 340,80 328,95
+    C 318,110 315,130 320,150
+    C 325,168 335,182 352,192
+    C 370,200 390,205 415,208
+    C 440,210 465,208 488,200
+    C 510,192 528,180 540,165
+    C 550,148 555,128 548,110
+    C 540,92 525,80 505,75
+    C 485,70 462,68 440,68
+    C 415,68 395,70 385,75
+    Z
+  "/>
+  <text x="395" y="130" class="label label-medium">Service Design</text>
+  <text x="415" y="148" class="label label-medium">Practice</text>
+
+  <!-- Education - upper-right bubble -->
+  <path class="medium-bubble" d="
+    M 680,68
+    C 660,65 640,72 628,85
+    C 618,100 615,118 620,135
+    C 625,150 635,162 650,168
+    C 668,175 688,178 710,175
+    C 730,172 748,165 760,152
+    C 770,138 775,120 772,102
+    C 768,85 758,72 742,65
+    C 725,58 705,58 680,68
+    Z
+  "/>
+  <text x="680" y="108" class="label label-medium">Education</text>
+
+  <!-- Product Service Systems (PSS) - right side -->
+  <path class="medium-bubble" d="
+    M 640,200
+    C 618,195 598,205 590,222
+    C 582,240 580,260 585,280
+    C 590,300 600,318 618,330
+    C 638,340 660,345 685,345
+    C 710,345 732,340 750,328
+    C 768,315 778,298 782,278
+    C 785,258 782,238 772,222
+    C 760,208 742,198 720,195
+    C 698,192 672,195 640,200
+    Z
+  "/>
+  <text x="640" y="265" class="label label-medium">Product Service</text>
+  <text x="645" y="283" class="label label-medium">Systems (PSS)</text>
+
+  <!-- Social Innovation - bottom-center dark region -->
+  <path class="dark-bubble" d="
+    M 250,440
+    C 228,435 208,442 195,458
+    C 185,475 182,495 188,515
+    C 195,530 210,542 232,550
+    C 258,558 288,562 320,565
+    C 355,568 390,570 425,568
+    C 458,565 488,558 510,548
+    C 530,538 542,522 548,505
+    C 552,488 550,468 540,452
+    C 528,438 510,430 488,428
+    C 462,425 435,425 405,428
+    C 375,430 345,432 315,435
+    C 290,438 268,440 250,440
+    Z
+  "/>
+  <text x="310" y="530" class="label label-large" letter-spacing="8">SOCIAL</text>
+  <text x="295" y="555" class="label label-large" letter-spacing="5">INNOVATION</text>
+
+  <!-- New Service Models - left region label area -->
+  <path class="medium-bubble" d="
+    M 55,260
+    C 40,255 28,268 25,288
+    C 22,310 25,335 32,358
+    C 40,378 55,395 75,405
+    C 95,412 118,415 142,412
+    C 165,408 185,398 200,382
+    C 212,368 220,348 222,328
+    C 224,308 218,288 205,272
+    C 192,258 175,250 152,248
+    C 128,245 105,248 82,255
+    C 68,258 58,260 55,260
+    Z
+  "/>
+  <text x="70" y="315" class="label label-medium" letter-spacing="3" transform="rotate(-8, 100, 315)">NEW</text>
+  <text x="55" y="335" class="label label-medium" letter-spacing="2" transform="rotate(-8, 100, 335)">SERVICE</text>
+  <text x="55" y="355" class="label label-medium" letter-spacing="2" transform="rotate(-8, 100, 355)">MODELS</text>
+
+  <!-- Healthcare - lower-left bubble cluster -->
+  <path class="medium-bubble" d="
+    M 50,395
+    C 32,392 18,405 15,425
+    C 12,448 18,470 30,488
+    C 45,502 65,510 90,512
+    C 115,512 138,508 155,498
+    C 170,488 178,472 180,455
+    C 182,438 175,420 162,408
+    C 148,395 130,390 108,390
+    C 85,390 65,392 50,395
+    Z
+  "/>
+  <text x="42" y="458" class="label label-medium">Healthcare</text>
+
+  <!-- Value Creation - lower-center-left -->
+  <path class="small-bubble" d="
+    M 160,430
+    C 145,428 132,438 128,455
+    C 125,472 130,490 142,502
+    C 155,512 172,518 192,518
+    C 212,518 230,512 242,500
+    C 252,488 258,472 255,455
+    C 252,440 242,430 228,425
+    C 212,420 195,420 178,422
+    C 168,425 162,428 160,430
+    Z
+  "/>
+  <text x="165" y="475" class="label label-medium">Value</text>
+  <text x="160" y="492" class="label label-medium">Creation</text>
+
+  <!-- Design for Sustainability - right-center -->
+  <path class="medium-bubble" d="
+    M 598,345
+    C 580,342 565,355 558,375
+    C 552,395 555,418 565,438
+    C 578,455 598,465 622,468
+    C 648,470 672,465 692,455
+    C 710,442 722,425 725,405
+    C 728,385 722,365 710,350
+    C 695,338 678,332 655,332
+    C 632,332 612,335 598,345
+    Z
+  "/>
+  <text x="600" y="398" class="label label-medium">Design for</text>
+  <text x="592" y="416" class="label label-medium">Sustainability</text>
+
+  <!-- Smaller sub-bubbles -->
+
+  <!-- Transformation Design -->
+  <path class="small-bubble" d="
+    M 82,105
+    C 65,102 52,112 50,128
+    C 48,142 55,155 68,162
+    C 82,168 98,170 112,165
+    C 125,160 132,148 132,132
+    C 132,118 125,108 112,102
+    C 100,98 90,100 82,105
+    Z
+  "/>
+  <text x="58" y="135" class="label label-small">Transformation</text>
+  <text x="72" y="147" class="label label-small">Design</text>
+
+  <!-- Embedding Design -->
+  <path class="small-bubble" d="
+    M 180,72
+    C 168,70 158,78 155,90
+    C 152,102 158,115 170,122
+    C 182,128 198,130 212,125
+    C 225,120 232,110 232,98
+    C 232,85 225,76 212,72
+    C 200,68 188,68 180,72
+    Z
+  "/>
+  <text x="165" y="98" class="label label-small">Embedding Design</text>
+
+  <!-- Organisational Change -->
+  <path class="small-bubble" d="
+    M 42,200
+    C 30,198 22,208 20,222
+    C 18,235 25,248 38,255
+    C 52,260 68,260 80,252
+    C 92,245 98,232 95,218
+    C 92,205 82,198 68,195
+    C 55,195 48,198 42,200
+    Z
+  "/>
+  <text x="28" y="228" class="label label-small">Organisational</text>
+  <text x="42" y="240" class="label label-small">Change</text>
+
+  <!-- Experience Based Design -->
+  <path class="small-bubble" d="
+    M 115,230
+    C 100,228 88,238 85,255
+    C 82,272 90,288 105,298
+    C 120,305 140,308 158,302
+    C 175,295 185,282 185,265
+    C 185,248 178,235 162,228
+    C 148,222 132,225 115,230
+    Z
+  "/>
+  <text x="92" y="262" class="label label-small">Experience Based</text>
+  <text x="92" y="274" class="label label-small">Design (EBD) and Co-</text>
+  <text x="92" y="286" class="label label-small">Design (EBCD)</text>
+
+  <!-- Co-Design -->
+  <path class="small-bubble" d="
+    M 222,232
+    C 212,230 205,238 205,250
+    C 205,262 212,272 225,278
+    C 238,282 252,280 262,272
+    C 270,265 275,255 272,242
+    C 268,232 258,228 245,228
+    C 235,228 228,230 222,232
+    Z
+  "/>
+  <text x="218" y="258" class="label label-small">Co-Design</text>
+
+  <!-- Service Design Theory -->
+  <path class="small-bubble" d="
+    M 475,88
+    C 460,85 448,95 445,110
+    C 442,125 448,140 462,148
+    C 478,155 498,155 515,148
+    C 530,140 538,128 538,112
+    C 538,98 530,88 515,82
+    C 500,78 485,82 475,88
+    Z
+  "/>
+  <text x="455" y="118" class="label label-small">Service Design</text>
+  <text x="472" y="130" class="label label-small">Theory</text>
+
+  <!-- Service Design Practitioners -->
+  <path class="small-bubble" d="
+    M 540,200
+    C 528,198 518,208 515,222
+    C 512,238 518,252 532,258
+    C 548,262 565,262 578,255
+    C 590,248 595,235 592,220
+    C 590,208 580,200 565,198
+    C 552,195 545,198 540,200
+    Z
+  "/>
+  <text x="522" y="228" class="label label-small">Service Design</text>
+  <text x="528" y="240" class="label label-small">Practitioners</text>
+
+  <!-- Service Design Methods -->
+  <path class="small-bubble" d="
+    M 478,238
+    C 465,236 455,245 452,260
+    C 450,275 458,288 472,295
+    C 488,300 508,300 522,292
+    C 535,285 540,272 538,258
+    C 535,245 525,238 508,235
+    C 495,234 485,236 478,238
+    Z
+  "/>
+  <text x="462" y="270" class="label label-small">Service Design</text>
+  <text x="478" y="282" class="label label-small">Methods</text>
+
+  <!-- SME -->
+  <path class="small-bubble" d="
+    M 658,155
+    C 648,152 640,160 638,172
+    C 636,185 642,195 655,200
+    C 668,205 682,202 690,195
+    C 698,185 700,175 695,165
+    C 690,155 678,150 665,150
+    Z
+  "/>
+  <text x="652" y="178" class="label label-small">SME</text>
+
+  <!-- Servitisation -->
+  <path class="small-bubble" d="
+    M 710,175
+    C 700,172 692,180 690,192
+    C 688,205 694,215 708,220
+    C 722,225 738,222 748,215
+    C 755,205 758,195 752,185
+    C 748,175 738,172 725,170
+    Z
+  "/>
+  <text x="700" y="200" class="label label-small">Servitisation</text>
+
+  <!-- Open Data -->
+  <path class="small-bubble" d="
+    M 425,310
+    C 415,308 408,315 408,328
+    C 408,340 415,350 428,352
+    C 440,355 452,352 458,342
+    C 465,332 465,320 458,312
+    C 452,305 440,305 425,310
+    Z
+  "/>
+  <text x="415" y="332" class="label label-small">Open Data</text>
+
+  <!-- Open Innovation -->
+  <path class="small-bubble" d="
+    M 365,338
+    C 352,335 342,345 340,358
+    C 338,372 345,385 358,390
+    C 372,395 388,392 398,382
+    C 405,372 408,360 402,348
+    C 398,338 385,335 372,335
+    Z
+  "/>
+  <text x="348" y="368" class="label label-small">Open</text>
+  <text x="340" y="380" class="label label-small">Innovation</text>
+
+  <!-- Digital Design Innovation -->
+  <path class="small-bubble" d="
+    M 428,378
+    C 415,375 405,385 402,400
+    C 400,415 408,428 422,435
+    C 438,440 455,438 465,428
+    C 475,418 478,405 472,392
+    C 468,380 455,375 440,375
+    Z
+  "/>
+  <text x="408" y="410" class="label label-small">Digital Design</text>
+  <text x="415" y="422" class="label label-small">Innovation</text>
+
+  <!-- Design Thinking -->
+  <path class="small-bubble" d="
+    M 458,438
+    C 448,435 438,445 435,458
+    C 432,472 438,485 452,490
+    C 468,495 485,492 495,482
+    C 505,472 505,458 498,448
+    C 492,438 478,435 465,435
+    Z
+  "/>
+  <text x="442" y="468" class="label label-small">Design</text>
+  <text x="440" y="480" class="label label-small">Thinking</text>
+
+  <!-- Behavioural Change -->
+  <path class="small-bubble" d="
+    M 528,418
+    C 518,415 508,425 505,440
+    C 502,455 508,468 522,475
+    C 538,480 555,478 565,468
+    C 575,458 578,445 572,432
+    C 565,420 548,415 535,415
+    Z
+  "/>
+  <text x="512" y="450" class="label label-small">Behavioural</text>
+  <text x="522" y="462" class="label label-small">Change</text>
+
+  <!-- Employment -->
+  <path class="small-bubble" d="
+    M 290,388
+    C 280,385 272,395 270,408
+    C 268,420 275,432 288,435
+    C 302,438 318,435 325,425
+    C 332,415 332,402 325,392
+    C 318,382 305,382 290,388
+    Z
+  "/>
+  <text x="278" y="415" class="label label-small">Employment</text>
+
+  <!-- Communities and Social Integration -->
+  <path class="small-bubble" d="
+    M 248,468
+    C 235,465 225,475 222,490
+    C 220,505 228,518 242,525
+    C 258,530 278,528 290,518
+    C 302,508 305,495 300,480
+    C 295,468 278,462 262,465
+    Z
+  "/>
+  <text x="228" y="498" class="label label-small">Communities and</text>
+  <text x="225" y="510" class="label label-small">Social Integration</text>
+
+  <!-- Service Improvement -->
+  <path class="small-bubble" d="
+    M 28,340
+    C 18,338 12,348 12,362
+    C 12,375 18,385 32,390
+    C 45,395 58,392 65,382
+    C 72,372 72,360 65,350
+    C 58,340 45,338 35,340
+    Z
+  "/>
+  <text x="18" y="368" class="label label-small">Service</text>
+  <text x="12" y="380" class="label label-small">Improvement</text>
+
+  <!-- Older people -->
+  <path class="small-bubble" d="
+    M 55,485
+    C 45,482 38,490 35,502
+    C 32,515 38,525 50,530
+    C 62,535 75,532 82,522
+    C 88,512 88,500 82,490
+    C 75,482 65,482 55,485
+    Z
+  "/>
+  <text x="42" y="510" class="label label-small">Older</text>
+  <text x="38" y="522" class="label label-small">people</text>
+
+  <!-- Happiness and Wellbeing -->
+  <path class="small-bubble" d="
+    M 95,530
+    C 85,528 78,538 75,550
+    C 72,562 78,572 92,578
+    C 105,582 120,580 128,570
+    C 135,560 135,548 128,538
+    C 122,530 108,528 95,530
+    Z
+  "/>
+  <text x="78" y="555" class="label label-small">Happiness and</text>
+  <text x="82" y="567" class="label label-small">Wellbeing</text>
+
+  <!-- Service Science -->
+  <path class="small-bubble" d="
+    M 112,578
+    C 102,575 95,585 92,598
+    C 90,610 95,618 108,622
+    C 122,625 135,622 142,612
+    C 148,602 148,590 140,582
+    C 132,575 122,575 112,578
+    Z
+  "/>
+  <text x="100" y="602" class="label label-small">Service</text>
+  <text x="98" y="614" class="label label-small">Science</text>
+
+  <!-- Service Logic -->
+  <path class="small-bubble" d="
+    M 175,530
+    C 165,528 158,535 155,548
+    C 152,560 158,570 172,575
+    C 185,578 198,575 205,565
+    C 212,555 212,542 205,535
+    C 198,528 185,525 175,530
+    Z
+  "/>
+  <text x="162" y="555" class="label label-small">Service</text>
+  <text x="165" y="567" class="label label-small">Logic</text>
+
+  <!-- Cities, spaces and architecture -->
+  <path class="small-bubble" d="
+    M 215,548
+    C 205,545 198,555 195,568
+    C 192,582 198,595 212,600
+    C 228,605 245,600 252,590
+    C 258,578 258,565 250,555
+    C 242,545 228,545 215,548
+    Z
+  "/>
+  <text x="200" y="575" class="label label-small">Cities, spaces and</text>
+  <text x="208" y="587" class="label label-small">architecture</text>
+
+  <!-- Policy -->
+  <path class="small-bubble" d="
+    M 280,55
+    C 272,52 265,58 262,68
+    C 260,78 265,88 275,92
+    C 288,95 298,92 302,82
+    C 308,72 305,62 295,55
+    C 288,52 282,52 280,55
+    Z
+  "/>
+  <text x="268" y="78" class="label label-small">Policy</text>
+
+  <!-- Legitimacy -->
+  <path class="small-bubble" d="
+    M 298,148
+    C 288,145 280,152 278,165
+    C 276,178 282,188 295,192
+    C 308,195 322,192 328,182
+    C 332,172 332,160 325,152
+    C 318,145 308,145 298,148
+    Z
+  "/>
+  <text x="285" y="172" class="label label-small">Legitimacy</text>
+
+  <!-- Co-Production and Co-Creation -->
+  <path class="small-bubble" d="
+    M 128,398
+    C 118,395 108,405 105,418
+    C 102,432 108,445 122,450
+    C 138,455 155,452 165,442
+    C 172,432 175,418 168,408
+    C 162,398 148,395 135,395
+    Z
+  "/>
+  <text x="110" y="425" class="label label-small">Co-Production and</text>
+  <text x="118" y="437" class="label label-small">Co-Creation</text>
+
+  <!-- Map Key Legend -->
+  <rect x="700" y="490" width="160" height="105" rx="4" fill="none" stroke="#ccc" stroke-width="1"/>
+  <text x="715" y="510" class="label label-medium">Map key</text>
+  <circle cx="720" cy="528" r="5" fill="#4488cc"/>
+  <text x="732" y="532" class="label label-small">Projects</text>
+  <circle cx="720" cy="548" r="5" fill="#cc4444"/>
+  <text x="732" y="552" class="label label-small">People</text>
+  <circle cx="720" cy="568" r="5" fill="none" stroke="#aaa" stroke-width="1"/>
+  <text x="732" y="572" class="label label-small">Opportunities</text>
+  <line x1="712" y1="585" x2="728" y2="585" stroke="#aaa" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="732" y="589" class="label label-small">Connections</text>
+</svg>

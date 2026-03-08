@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings
 
 
@@ -19,7 +19,16 @@ class ScraperSettings(BaseSettings):
     # LangFuse
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
-    langfuse_base_url: str = Field(default="https://cloud.langfuse.com", alias="LANGFUSE_BASE_URL")
+    langfuse_base_url: str = Field(
+        default="https://cloud.langfuse.com",
+        validation_alias=AliasChoices("LANGFUSE_BASE_URL", "LANGFUSE_HOST"),
+    )
+
+    # Generic OTLP export
+    otlp_endpoint: str = Field(default="", alias="OTEL_EXPORTER_OTLP_ENDPOINT")
+    otlp_headers: str = Field(default="", alias="OTEL_EXPORTER_OTLP_HEADERS")
+    observability_service_name: str = Field(default="truthstake-scraper", alias="OTEL_SERVICE_NAME")
+    observability_environment: str = Field(default="development", alias="OTEL_ENVIRONMENT")
 
     # SQLite
     sqlite_db_path: str = "data/scraper.db"

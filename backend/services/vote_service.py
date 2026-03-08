@@ -15,7 +15,7 @@ from ..schemas import Round, TxReason, Vote
 
 _tracer = get_tracer(__name__)
 
-ROUND_DURATION_MINUTES = int(os.getenv("ROUND_DURATION_MINUTES", "180"))
+ROUND_DURATION_MINUTES = int(os.getenv("ROUND_DURATION_MINUTES", "5"))
 
 # Per-(user, round) lock to prevent duplicate votes and stale balance reads
 _vote_locks: dict[tuple, threading.Lock] = {}
@@ -34,6 +34,17 @@ def get_active_round(client: Client) -> Round | None:
     return Round(**dict(zip(columns, result.result_rows[0])))
 
 
+def get_active_rounds(client: Client) -> list[Round]:
+    """Return all currently open rounds."""
+    result = client.query(
+        "SELECT * FROM rounds FINAL WHERE status = 'open' ORDER BY opens_at DESC"
+    )
+    if not result.result_rows:
+        return []
+    columns = result.column_names
+    return [Round(**dict(zip(columns, row))) for row in result.result_rows]
+
+
 def get_round_by_id(client: Client, round_id: UUID) -> Round | None:
     result = client.query(
         "SELECT * FROM rounds FINAL WHERE round_id = {id:UUID}",
@@ -47,8 +58,8 @@ def get_round_by_id(client: Client, round_id: UUID) -> Round | None:
 
 def get_round_odds(client: Client, round_id: UUID) -> dict:
     result = client.query(
-        "SELECT vote_choice, sum(total_votes), sum(total_credits) "
-        "FROM mv_round_vote_stats_store "
+        "SELECT vote_choice, count(), sum(credits_staked) "
+        "FROM votes FINAL "
         "WHERE round_id = {id:UUID} "
         "GROUP BY vote_choice",
         parameters={"id": str(round_id)},
@@ -82,14 +93,10 @@ def get_round_odds(client: Client, round_id: UUID) -> dict:
     }
 
 
-def create_round(client: Client, article_id: UUID) -> dict:
-    existing = get_active_round(client)
-    if existing is not None:
-        raise ValueError("A round is already active")
-
+def create_round(client: Client, article_id: UUID, duration_minutes: int | None = None) -> dict:
     now = datetime.now(timezone.utc)
     round_id = uuid.uuid4()
-    closes_at = now + timedelta(minutes=ROUND_DURATION_MINUTES)
+    closes_at = now + timedelta(minutes=duration_minutes or ROUND_DURATION_MINUTES)
 
     client.insert("rounds", [[
         round_id, article_id, now, closes_at,
@@ -131,6 +138,14 @@ def get_votes_for_round(client: Client, round_id: UUID) -> list[Vote]:
     )
     columns = result.column_names
     return [Vote(**dict(zip(columns, row))) for row in result.result_rows]
+
+
+def serialize_round_with_odds(round_model: Round, odds: dict) -> dict:
+    payload = round_model.model_dump(mode="json")
+    payload["total_credits_staked"] = odds["total_credits"]
+    payload["credible_credits"] = odds["credible_credits"]
+    payload["not_credible_credits"] = odds["not_credible_credits"]
+    return payload
 
 
 # ── Place vote (core staking flow) ──────────────────────────────────
@@ -254,23 +269,6 @@ def _place_vote_inner(
     ]], column_names=[
         "tx_id", "user_id", "amount", "balance_after",
         "reason", "round_id", "created_at",
-    ])
-
-    # 7. Update round totals
-    new_total = rnd.total_credits_staked + credits_staked
-    new_credible = rnd.credible_credits + (credits_staked if vote_choice == "credible" else 0)
-    new_not_credible = rnd.not_credible_credits + (credits_staked if vote_choice == "not_credible" else 0)
-
-    client.insert("rounds", [[
-        round_id, rnd.article_id, rnd.opens_at, rnd.closes_at,
-        rnd.status.value, rnd.result.value if rnd.result else None,
-        new_total, new_credible, new_not_credible,
-        rnd.settled_at, rnd.created_at, now,
-    ]], column_names=[
-        "round_id", "article_id", "opens_at", "closes_at",
-        "status", "result", "total_credits_staked",
-        "credible_credits", "not_credible_credits",
-        "settled_at", "created_at", "updated_at",
     ])
 
     return {

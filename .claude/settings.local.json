@@ -19,6 +19,36 @@
       "Bash(npx shadcn@latest add card badge dialog input separator scroll-area avatar tabs progress --yes)",
       "Bash(npx next:*)",
       "Bash(rm:*)",
+<<<<<<< HEAD
+      "Bash(ls:*)",
+      "Bash(npx tsc:*)",
+      "mcp__plugin_playwright_playwright__browser_navigate",
+      "mcp__plugin_playwright_playwright__browser_take_screenshot",
+      "mcp__plugin_playwright_playwright__browser_click",
+      "mcp__plugin_playwright_playwright__browser_snapshot",
+      "Bash(npm install:*)",
+      "Bash(NEXT_LINT_DISABLED=1 npx next:*)",
+      "mcp__plugin_playwright_playwright__browser_wait_for",
+      "Bash(git fetch:*)",
+      "Bash(git checkout:*)",
+      "Bash(git merge:*)",
+      "Bash(git log:*)",
+      "Bash(git push:*)",
+      "Bash(grep:*)",
+      "Bash(python -c \":*)",
+      "Bash(ls \"c:/Users/juliu/Desktop/Hackominia 2026/HackOMania-2026/frontend/src/app/\\(main\\)/results/\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/results)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/onboarding)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000/)",
+      "Bash(curl -s -o /dev/null -w \" %{http_code}\" http://localhost:3000/topics)",
+      "Bash(curl -s -o /dev/null -w \" %{http_code}\" http://localhost:3000/results)",
+      "Bash(curl -s -o /dev/null -w \" %{http_code}\" http://localhost:3000/portfolio)",
+      "Bash(curl -s -o /dev/null -w \" %{http_code}\" http://localhost:3000/onboarding)",
+      "Bash(curl -s -o /dev/null -w \" %{http_code}\" http://localhost:3000/article/a1000000-0000-0000-0000-000000000001)",
+      "mcp__ide__getDiagnostics",
+      "Bash(curl:*)",
+      "mcp__plugin_playwright_playwright__browser_console_messages"
+=======
       "WebSearch",
       "WebFetch(domain:docs.crewai.com)",
       "WebFetch(domain:signoz.io)",
@@ -39,6 +69,7 @@
       "Skill(firecrawl)",
       "Bash(FIRECRAWL_API_KEY=fc-test uv run:*)",
       "Bash(FIRECRAWL_API_KEY=fc-3de74323cb154ceca1395d31a777fdf0 uv run:*)"
+>>>>>>> origin
     ]
   }
 }

@@ -9,6 +9,7 @@ from clickhouse_connect.driver import Client
 
 from ..observability import get_tracer, settlement_duration_histogram, settlements_total
 from ..schemas import TxReason
+from . import vote_service
 
 _tracer = get_tracer(__name__)
 
@@ -70,8 +71,9 @@ def _settle_round_inner(client, round_id, span) -> dict:
     )
     vote_cols = votes_result.column_names
 
-    total_pool = int(rnd["total_credits_staked"])
-    winning_side = int(rnd["credible_credits"]) if is_credible else int(rnd["not_credible_credits"])
+    odds = vote_service.get_round_odds(client, round_id)
+    total_pool = int(odds["total_credits"])
+    winning_side = int(odds["credible_credits"]) if is_credible else int(odds["not_credible_credits"])
 
     now = datetime.now(timezone.utc)
     winners = 0
@@ -121,7 +123,7 @@ def _settle_round_inner(client, round_id, span) -> dict:
     client.insert("rounds", [[
         round_id, rnd["article_id"], rnd["opens_at"], rnd["closes_at"],
         "settled", result, total_pool,
-        int(rnd["credible_credits"]), int(rnd["not_credible_credits"]),
+        int(odds["credible_credits"]), int(odds["not_credible_credits"]),
         now, rnd["created_at"], now,
     ]], column_names=[
         "round_id", "article_id", "opens_at", "closes_at",
@@ -133,7 +135,7 @@ def _settle_round_inner(client, round_id, span) -> dict:
     # 6. Insert analytics record
     client.insert("round_settlements", [[
         round_id, rnd["article_id"], result, total_pool,
-        int(rnd["credible_credits"]), int(rnd["not_credible_credits"]), now,
+        int(odds["credible_credits"]), int(odds["not_credible_credits"]), now,
     ]], column_names=[
         "round_id", "article_id", "result", "total_credits_staked",
         "credible_credits", "not_credible_credits", "settled_at",
@@ -192,11 +194,10 @@ def _update_source_stats(client: Client, source_id: UUID) -> None:
     result = client.query(
         "SELECT "
         "  count() AS total, "
-        "  countIf(result = if(s.is_credible = 1, 'credible', 'not_credible')) AS correct "
-        "FROM rounds FINAL AS r "
-        "INNER JOIN articles FINAL AS a ON r.article_id = a.article_id "
-        "INNER JOIN sources FINAL AS s ON a.source_id = s.source_id "
-        "WHERE a.source_id = {id:UUID} AND r.status = 'settled'",
+        "  countIf(r.result = if(s.is_credible = 1, 'credible', 'not_credible')) AS correct "
+        "FROM (SELECT round_id, article_id, result, status FROM rounds FINAL WHERE status = 'settled') AS r "
+        "INNER JOIN (SELECT article_id, source_id FROM articles FINAL) AS a ON r.article_id = a.article_id "
+        "INNER JOIN (SELECT source_id, is_credible FROM sources FINAL WHERE source_id = {id:UUID}) AS s ON a.source_id = s.source_id",
         parameters={"id": str(source_id)},
     )
     if not result.result_rows:
@@ -260,7 +261,23 @@ def close_round(client: Client, round_id: UUID) -> None:
 
 def get_settled_rounds(client: Client) -> list[dict]:
     result = client.query(
-        "SELECT * FROM rounds FINAL WHERE status = 'settled' "
+        "SELECT "
+        "  r.round_id, r.article_id, r.opens_at, r.closes_at, r.status, r.result, "
+        "  ifNull(v.total_credits_staked, 0) AS total_credits_staked, "
+        "  ifNull(v.credible_credits, 0) AS credible_credits, "
+        "  ifNull(v.not_credible_credits, 0) AS not_credible_credits, "
+        "  r.settled_at, r.created_at, r.updated_at "
+        "FROM ("
+        "  SELECT round_id, article_id, opens_at, closes_at, status, result, settled_at, created_at, updated_at "
+        "  FROM rounds FINAL WHERE status = 'settled'"
+        ") AS r "
+        "LEFT ANY JOIN ("
+        "  SELECT round_id, "
+        "         sum(credits_staked) AS total_credits_staked, "
+        "         sumIf(credits_staked, vote_choice = 'credible') AS credible_credits, "
+        "         sumIf(credits_staked, vote_choice = 'not_credible') AS not_credible_credits "
+        "  FROM votes FINAL GROUP BY round_id"
+        ") AS v ON r.round_id = v.round_id "
         "ORDER BY settled_at DESC"
     )
     columns = result.column_names
@@ -321,9 +338,9 @@ def get_round_result(client: Client, round_id: UUID) -> dict | None:
         "round_id": str(round_id),
         "result": rnd["result"],
         "settled_at": rnd["settled_at"],
-        "total_credits_staked": int(rnd["total_credits_staked"]),
-        "credible_credits": int(rnd["credible_credits"]),
-        "not_credible_credits": int(rnd["not_credible_credits"]),
+        "total_credits_staked": sum(v["credits_staked"] for v in votes),
+        "credible_credits": sum(v["credits_staked"] for v in votes if v["vote_choice"] == "credible"),
+        "not_credible_credits": sum(v["credits_staked"] for v in votes if v["vote_choice"] == "not_credible"),
         "article": article,
         "source": source,
         "votes": votes,

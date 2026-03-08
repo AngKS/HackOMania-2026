@@ -4,9 +4,10 @@ import asyncio
 import json
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sse_starlette.sse import EventSourceResponse
 
+from ..dependencies import get_current_user_id
 from ..schemas import CommentCreate
 from ..services import comment_service
 
@@ -34,6 +35,18 @@ async def create_comment(article_id: UUID, body: CommentCreate, request: Request
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/articles/{article_id}/comments/{comment_id}/upvote", status_code=200)
+async def upvote_comment(
+    article_id: UUID,
+    comment_id: UUID,
+    request: Request,
+    user_id: UUID = Depends(get_current_user_id),
+):
+    """Record an upvote on a comment."""
+    client = request.app.state.ch_client
+    return comment_service.upvote_comment(client, article_id, comment_id, user_id)
 
 
 @router.get("/articles/{article_id}/comments/stream")

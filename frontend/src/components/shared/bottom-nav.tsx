@@ -2,22 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, Trophy, Wallet } from "lucide-react";
+import { Home, Newspaper, Trophy, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/topics", label: "Topics", icon: LayoutGrid },
+  { href: "/articles", label: "Articles", icon: Newspaper },
   { href: "/results", label: "Results", icon: Trophy },
-  { href: "/portfolio", label: "Portfolio", icon: Wallet },
+  { href: "/profile", label: "Profile", icon: User },
 ] as const;
 
 export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/80 backdrop-blur-xl safe-bottom">
-      <div className="mx-auto flex max-w-lg items-center justify-around py-2">
+    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-card/80 backdrop-blur-xl">
+      <div className="flex w-full items-center justify-around py-2">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const isActive =
             href === "/" ? pathname === "/" : pathname.startsWith(href);

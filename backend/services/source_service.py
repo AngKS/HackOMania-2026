@@ -6,6 +6,22 @@ from uuid import UUID
 from clickhouse_connect.driver import Client
 
 
+def get_all_sources(client: Client) -> list[dict]:
+    """Fetch all deduplicated sources from ClickHouse."""
+    result = client.query("SELECT * FROM sources FINAL ORDER BY name")
+    columns = result.column_names
+    rows: list[dict] = []
+    for row in result.result_rows:
+        d = dict(zip(columns, row))
+        for k, v in d.items():
+            if isinstance(v, uuid.UUID):
+                d[k] = str(v)
+            elif hasattr(v, "isoformat"):
+                d[k] = v.isoformat()
+        rows.append(d)
+    return rows
+
+
 def get_article_backsources(client: Client, article_id: UUID) -> dict:
     """Return all cited back-sources for an article, enriched with full source metadata.
 

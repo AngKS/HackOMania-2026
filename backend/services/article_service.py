@@ -12,6 +12,7 @@ def get_all_articles(
     source: str | None = None,
     max_length: int | None = None,
     topic: str | None = None,
+    search: str | None = None,
 ) -> list[Article]:
     """Fetch deduplicated articles with optional filtering.
 
@@ -32,6 +33,17 @@ def get_all_articles(
     if topic is not None:
         clauses.append("has(tags, {topic:String})")
         parameters["topic"] = topic
+
+    if search is not None:
+        clauses.append(
+            "("
+            "headline ILIKE {search:String} OR "
+            "article_text ILIKE {search:String} OR "
+            "source ILIKE {search:String} OR "
+            "arrayExists(t -> t ILIKE {search:String}, tags)"
+            ")"
+        )
+        parameters["search"] = f"%{search}%"
 
     where = " AND ".join(clauses)
     query = "SELECT * FROM articles FINAL"
@@ -119,6 +131,41 @@ def _get_credibility(client: Client, article_id: UUID) -> dict:
         "total_credits": total_credits,
         "credibility_pct": pct,
     }
+
+
+def get_round_for_article(client: Client, article_id: UUID) -> dict | None:
+    """Return the latest round for an article (any status), with odds.
+
+    Prefers open rounds; falls back to the most recent closed/settled round
+    so the frontend can show the correct market state instead of "No round".
+    """
+    # Try open round first
+    result = client.query(
+        "SELECT * FROM rounds FINAL "
+        "WHERE article_id = {id:UUID} AND status = 'open' "
+        "ORDER BY created_at DESC LIMIT 1",
+        parameters={"id": str(article_id)},
+    )
+    # Fall back to latest round of any status
+    if not result.result_rows:
+        result = client.query(
+            "SELECT * FROM rounds FINAL "
+            "WHERE article_id = {id:UUID} "
+            "ORDER BY created_at DESC LIMIT 1",
+            parameters={"id": str(article_id)},
+        )
+    if not result.result_rows:
+        return None
+    columns = result.column_names
+    from ..schemas import Round as RoundModel
+
+    rnd = RoundModel(**dict(zip(columns, result.result_rows[0])))
+
+    from ..services.vote_service import get_round_odds
+
+    odds = get_round_odds(client, rnd.round_id)
+
+    return {"round": rnd.model_dump(mode="json"), "odds": odds}
 
 
 def get_article_details(client: Client, article_id: UUID) -> dict | None:
