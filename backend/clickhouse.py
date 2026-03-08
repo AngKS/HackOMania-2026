@@ -51,6 +51,7 @@ def _create_transactional_tables(client):
             article_url Nullable(String) CODEC(LZ4HC),
             source_id UUID CODEC(ZSTD(1)),
             is_synthetic UInt8 CODEC(T64, ZSTD(1)),
+            tags Array(String) DEFAULT [] CODEC(ZSTD(1)),
             published_date Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)),
             created_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1)),
             updated_at DateTime64(3) DEFAULT now64() CODEC(Delta, ZSTD(1))
@@ -84,6 +85,7 @@ def _create_transactional_tables(client):
     # Migrate existing tables that may lack new columns
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub String CODEC(LZ4HC) AFTER user_id")
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS picture_url Nullable(String) CODEC(LZ4HC) AFTER email")
+    client.command("ALTER TABLE articles ADD COLUMN IF NOT EXISTS tags Array(String) DEFAULT [] CODEC(ZSTD(1)) AFTER is_synthetic")
 
     client.command("""
         CREATE TABLE IF NOT EXISTS credit_transactions (
