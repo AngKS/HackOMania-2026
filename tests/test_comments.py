@@ -137,7 +137,15 @@ class TestAddComment:
         assert "created_at" in result
 
     def test_threaded_comment_passes_parent_id(self):
-        client = _make_mock_client(user_rows=[("bob",)])
+        client = _make_mock_client()
+        # First query: parent comment lookup (returns article_id matching ARTICLE_ID)
+        # Second query: username lookup (returns "bob")
+        client.query.side_effect = [
+            SimpleNamespace(
+                result_rows=[(ARTICLE_ID,)]
+            ),  # parent comment exists, same article
+            SimpleNamespace(result_rows=[("bob",)]),  # username lookup
+        ]
         result = comment_service.add_comment(
             client,
             article_id=ARTICLE_ID,
