@@ -16,7 +16,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/80 backdrop-blur-xl safe-bottom">
+    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-card/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-lg items-center justify-around py-2">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const isActive =

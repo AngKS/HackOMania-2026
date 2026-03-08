@@ -64,6 +64,8 @@ class Article(BaseModel):
     article_text: str
     article_url: str | None = None
     source_id: uuid.UUID
+    source: str = ""
+    tags: list[str] = []
     is_synthetic: bool = False
     tags: list[str] = Field(default_factory=list)
     published_date: datetime | None = None
@@ -156,6 +158,35 @@ class CommentUpvote(BaseModel):
     comment_id: uuid.UUID
     user_id: uuid.UUID
     created_at: datetime = Field(default_factory=_now)
+
+
+# ── Admin models ──────────────────────────────────────────────────────
+
+
+class AdminUpdateDurationRequest(BaseModel):
+    new_closes_at: datetime | None = None
+    extend_minutes: int | None = None
+
+
+class AdminRoundOverview(BaseModel):
+    round: Round
+    odds: dict
+    article_headline: str | None = None
+    time_remaining_seconds: float
+
+
+class AdminRoundHistoryItem(BaseModel):
+    round_id: uuid.UUID
+    article_id: uuid.UUID
+    status: RoundStatus
+    result: CredibilityVote | None = None
+    total_credits_staked: int = 0
+    credible_credits: int = 0
+    not_credible_credits: int = 0
+    opens_at: datetime
+    closes_at: datetime
+    settled_at: datetime | None = None
+    vote_count: int = 0
 
 
 # ── Response models ────────────────────────────────────────────────────

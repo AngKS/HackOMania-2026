@@ -19,6 +19,27 @@ def get_user_profile(client: Client, user_id: UUID) -> User | None:
     return User(**dict(zip(columns, result.result_rows[0])))
 
 
+def get_user_transactions(client: Client, user_id: UUID) -> list[dict]:
+    """Fetch all credit transactions for a user, newest first."""
+    result = client.query(
+        "SELECT * FROM credit_transactions "
+        "WHERE user_id = {id:UUID} "
+        "ORDER BY created_at DESC",
+        parameters={"id": str(user_id)},
+    )
+    columns = result.column_names
+    rows: list[dict] = []
+    for row in result.result_rows:
+        d = dict(zip(columns, row))
+        for k, v in d.items():
+            if isinstance(v, UUID):
+                d[k] = str(v)
+            elif hasattr(v, "isoformat"):
+                d[k] = v.isoformat()
+        rows.append(d)
+    return rows
+
+
 def get_user_stats(client: Client, user_id: UUID) -> dict:
     """Query settled votes to compute win/loss stats and win rate."""
     result = client.query(

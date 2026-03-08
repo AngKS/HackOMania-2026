@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,7 @@ import { CountdownTimer } from "@/components/shared/countdown-timer";
 import { OddsBar } from "@/components/shared/odds-bar";
 import { CreditDisplay } from "@/components/shared/credit-display";
 import { TopicChip } from "@/components/shared/topic-chip";
-import { getArticle, getRoundForArticle, CURRENT_USER } from "@/lib/data/fake";
+import { useArticle, useRoundForArticle, usePlaceVote, useUserVote } from "@/lib/queries";
 import { VOTE_CHOICE_CONFIG, type VoteChoice } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import {
@@ -30,6 +30,7 @@ import {
   Coins,
   PartyPopper,
 } from "lucide-react";
+import { useUser } from "@/lib/user-context";
 
 const PRESETS = [10, 25, 50, 100];
 
@@ -41,17 +42,43 @@ const VOTE_ICONS: Record<VoteChoice, typeof CheckCircle2> = {
   satire: Laugh,
 };
 
-export default function VotePage() {
+export default function VoteByIdPage() {
+  const { user } = useUser();
   const params = useParams();
   const router = useRouter();
   const articleId = params.id as string;
-  const article = getArticle(articleId);
-  const round = article ? getRoundForArticle(article.article_id) : null;
+
+  const { data: article, isLoading: articleLoading } = useArticle(articleId);
+  const { data: round } = useRoundForArticle(articleId);
+  const { data: existingVote } = useUserVote(round?.round_id);
+  const placeVote = usePlaceVote();
 
   const [choice, setChoice] = useState<VoteChoice | null>(null);
   const [stakeAmount, setStakeAmount] = useState<string>("");
   const [showConfirm, setShowConfirm] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  // Redirect away if round is no longer open
+  useEffect(() => {
+    if (article && round && round.status !== "open") {
+      router.replace(`/article/${articleId}`);
+    }
+  }, [article, round, articleId, router]);
+
+  // Already voted
+  useEffect(() => {
+    if (existingVote) {
+      setSubmitted(true);
+    }
+  }, [existingVote]);
+
+  if (articleLoading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <div className="h-8 w-8 border-2 border-[#C2724A] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   if (!article || !round) {
     return (
@@ -61,10 +88,13 @@ export default function VotePage() {
     );
   }
 
-  const stake = parseInt(stakeAmount) || 0;
-  const isValid = choice !== null && stake > 0 && stake <= CURRENT_USER.credits;
+  if (round.status !== "open" && !submitted) {
+    return null;
+  }
 
-  // Calculate potential payout based on selected pool
+  const stake = parseInt(stakeAmount) || 0;
+  const isValid = choice !== null && stake > 0 && stake <= user.credits;
+
   const choicePool = choice ? round.tallies[choice] + stake : 0;
   const totalPool = round.total_credits_staked + stake;
   const potentialPayout =
@@ -72,9 +102,20 @@ export default function VotePage() {
 
   const choiceConfig = choice ? VOTE_CHOICE_CONFIG[choice] : null;
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setShowConfirm(false);
-    setSubmitted(true);
+    if (!choice) return;
+    try {
+      await placeVote.mutateAsync({
+        roundId: round.round_id,
+        userId: user.userId,
+        choice,
+        creditsStaked: stake,
+      });
+      setSubmitted(true);
+    } catch (err) {
+      console.error("Vote failed:", err);
+    }
   };
 
   if (submitted) {
@@ -87,16 +128,14 @@ export default function VotePage() {
           Stake Placed!
         </h1>
         <p className="text-sm text-muted-foreground mb-1">
-          You staked{" "}
-          <span className="font-credit text-foreground">{stake}</span> credits
-          on{" "}
-          <span className={cn("font-semibold", choiceConfig?.color)}>
-            {choiceConfig?.label}
-          </span>
+          {existingVote
+            ? `You staked ${existingVote.credits_staked} credits`
+            : `You staked ${stake} credits on ${choiceConfig?.label ?? choice}`}
         </p>
         <p className="text-xs text-muted-foreground mb-8">
-          Potential payout:{" "}
-          <span className="font-credit text-credible">+{potentialPayout}</span>
+          {!existingVote && potentialPayout > 0 && (
+            <>Potential payout: <span className="font-credit text-credible">+{potentialPayout}</span></>
+          )}
         </p>
         <div className="flex gap-3">
           <Button variant="outline" onClick={() => router.push("/")}>
@@ -149,49 +188,47 @@ export default function VotePage() {
           <OddsBar tallies={round.tallies} />
         </div>
 
-        {/* Vote selection — 5 options */}
+        {/* Vote selection */}
         <div className="space-y-3">
           <h3 className="text-sm font-semibold">Your Verdict</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {(Object.keys(VOTE_CHOICE_CONFIG) as VoteChoice[]).map(
-              (vc) => {
-                const config = VOTE_CHOICE_CONFIG[vc];
-                const Icon = VOTE_ICONS[vc];
-                const total = Object.values(round.tallies).reduce((s, v) => s + v, 0);
-                const pct = total > 0 ? Math.round((round.tallies[vc] / total) * 100) : 0;
-                const isSelected = choice === vc;
+            {(Object.keys(VOTE_CHOICE_CONFIG) as VoteChoice[]).map((vc) => {
+              const config = VOTE_CHOICE_CONFIG[vc];
+              const Icon = VOTE_ICONS[vc];
+              const total = Object.values(round.tallies).reduce((s, v) => s + v, 0);
+              const pct = total > 0 ? Math.round((round.tallies[vc] / total) * 100) : 0;
+              const isSelected = choice === vc;
 
-                return (
-                  <button
-                    key={vc}
-                    type="button"
-                    onClick={() => setChoice(vc)}
+              return (
+                <button
+                  key={vc}
+                  type="button"
+                  onClick={() => setChoice(vc)}
+                  className={cn(
+                    "flex flex-col items-center gap-1.5 rounded-xl border-2 p-4 transition-all",
+                    isSelected
+                      ? cn(config.borderColor, config.bgColor)
+                      : "border-border bg-card hover:bg-surface-elevated"
+                  )}
+                >
+                  <Icon
                     className={cn(
-                      "flex flex-col items-center gap-1.5 rounded-xl border-2 p-4 transition-all",
-                      isSelected
-                        ? cn(config.borderColor, config.bgColor)
-                        : "border-border bg-card hover:bg-surface-elevated"
+                      "h-6 w-6",
+                      isSelected ? config.color : "text-muted-foreground"
+                    )}
+                  />
+                  <span className="text-xs font-semibold">{config.label}</span>
+                  <span
+                    className={cn(
+                      "font-credit text-[11px]",
+                      isSelected ? config.color : "text-muted-foreground"
                     )}
                   >
-                    <Icon
-                      className={cn(
-                        "h-6 w-6",
-                        isSelected ? config.color : "text-muted-foreground"
-                      )}
-                    />
-                    <span className="text-xs font-semibold">{config.label}</span>
-                    <span
-                      className={cn(
-                        "font-credit text-[11px]",
-                        isSelected ? config.color : "text-muted-foreground"
-                      )}
-                    >
-                      {pct}%
-                    </span>
-                  </button>
-                );
-              }
-            )}
+                    {pct}%
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -200,8 +237,7 @@ export default function VotePage() {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Stake Amount</h3>
             <span className="text-xs text-muted-foreground">
-              Balance:{" "}
-              <CreditDisplay amount={CURRENT_USER.credits} size="sm" />
+              Balance: <CreditDisplay amount={user.credits} size="sm" />
             </span>
           </div>
 
@@ -210,7 +246,7 @@ export default function VotePage() {
             <Input
               type="number"
               min={1}
-              max={CURRENT_USER.credits}
+              max={user.credits}
               value={stakeAmount}
               onChange={(e) => setStakeAmount(e.target.value)}
               placeholder="Enter credits"
@@ -236,10 +272,10 @@ export default function VotePage() {
             ))}
             <button
               type="button"
-              onClick={() => setStakeAmount(String(CURRENT_USER.credits))}
+              onClick={() => setStakeAmount(String(user.credits))}
               className={cn(
                 "flex-1 rounded-lg border py-2 text-xs font-semibold transition-all",
-                stake === CURRENT_USER.credits
+                stake === user.credits
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
               )}
@@ -274,11 +310,11 @@ export default function VotePage() {
         {/* Confirm button */}
         <Button
           onClick={() => setShowConfirm(true)}
-          disabled={!isValid}
+          disabled={!isValid || placeVote.isPending}
           className="w-full h-12 text-base font-semibold"
           size="lg"
         >
-          Confirm Stake
+          {placeVote.isPending ? "Placing..." : "Confirm Stake"}
         </Button>
       </div>
 

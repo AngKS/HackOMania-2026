@@ -3,15 +3,23 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from clickhouse_connect.driver import Client
 
+from ..observability import get_tracer, vote_stake_histogram, votes_placed_total
 from ..schemas import Round, TxReason, Vote
 
+_tracer = get_tracer(__name__)
+
 ROUND_DURATION_MINUTES = int(os.getenv("ROUND_DURATION_MINUTES", "180"))
+
+# Per-(user, round) lock to prevent duplicate votes and stale balance reads
+_vote_locks: dict[tuple, threading.Lock] = {}
+_vote_locks_guard = threading.Lock()
 
 
 # ── Round queries ────────────────────────────────────────────────────
@@ -127,7 +135,35 @@ def get_votes_for_round(client: Client, round_id: UUID) -> list[Vote]:
 
 # ── Place vote (core staking flow) ──────────────────────────────────
 
+def _get_vote_lock(user_id: UUID, round_id: UUID) -> threading.Lock:
+    key = (user_id, round_id)
+    with _vote_locks_guard:
+        if key not in _vote_locks:
+            _vote_locks[key] = threading.Lock()
+        return _vote_locks[key]
+
+
 def place_vote(
+    client: Client,
+    user_id: UUID,
+    round_id: UUID,
+    vote_choice: str,
+    credits_staked: int,
+) -> dict:
+    lock = _get_vote_lock(user_id, round_id)
+    with lock:
+        with _tracer.start_as_current_span("voting.place_vote") as span:
+            span.set_attribute("user_id", str(user_id))
+            span.set_attribute("round_id", str(round_id))
+            span.set_attribute("vote_choice", vote_choice)
+            span.set_attribute("credits_staked", credits_staked)
+            result = _place_vote_inner(client, user_id, round_id, vote_choice, credits_staked)
+    votes_placed_total.add(1, {"vote_choice": vote_choice})
+    vote_stake_histogram.record(credits_staked)
+    return result
+
+
+def _place_vote_inner(
     client: Client,
     user_id: UUID,
     round_id: UUID,

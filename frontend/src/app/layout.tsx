@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Crimson_Pro, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
-import { BottomNav } from "@/components/bottom-nav";
+import { TopNav } from "@/components/top-nav";
+import { Providers } from "@/components/providers";
 import "./globals.css";
 
 const crimsonPro = Crimson_Pro({
@@ -46,8 +47,10 @@ export default function RootLayout({
       <body
         className={`${crimsonPro.variable} ${ibmPlexSans.variable} ${jetbrainsMono.variable} font-sans antialiased`}
       >
-        <div className="pb-16">{children}</div>
-        <BottomNav />
+        <Providers>
+          <TopNav />
+          <div className="pt-16">{children}</div>
+        </Providers>
       </body>
     </html>
   );

@@ -1,17 +1,35 @@
 from __future__ import annotations
 
+import time
 import uuid
 from datetime import datetime, timezone
 from uuid import UUID
 
 from clickhouse_connect.driver import Client
 
+from ..observability import get_tracer, settlement_duration_histogram, settlements_total
 from ..schemas import TxReason
+
+_tracer = get_tracer(__name__)
 
 
 # ── Settlement ───────────────────────────────────────────────────────
 
 def settle_round(client: Client, round_id: UUID) -> dict:
+    start = time.monotonic()
+    with _tracer.start_as_current_span("settlement.settle_round") as span:
+        span.set_attribute("round_id", str(round_id))
+        result = _settle_round_inner(client, round_id, span)
+        span.set_attribute("result", result["result"])
+        span.set_attribute("total_pool", result["total_pool"])
+        span.set_attribute("winners", result["winners"])
+        span.set_attribute("losers", result["losers"])
+    settlements_total.add(1, {"result": result["result"]})
+    settlement_duration_histogram.record(time.monotonic() - start)
+    return result
+
+
+def _settle_round_inner(client, round_id, span) -> dict:
     # 1. Fetch round
     rnd_result = client.query(
         "SELECT * FROM rounds FINAL WHERE round_id = {id:UUID}",
@@ -25,18 +43,7 @@ def settle_round(client: Client, round_id: UUID) -> dict:
     if rnd["status"] == "settled":
         raise ValueError("Round is already settled")
     if rnd["status"] == "open":
-        # Close the round first (no more votes accepted)
-        client.insert("rounds", [[
-            round_id, rnd["article_id"], rnd["opens_at"], rnd["closes_at"],
-            "closed", None, int(rnd["total_credits_staked"]),
-            int(rnd["credible_credits"]), int(rnd["not_credible_credits"]),
-            rnd["settled_at"], rnd["created_at"], datetime.now(timezone.utc),
-        ]], column_names=[
-            "round_id", "article_id", "opens_at", "closes_at",
-            "status", "result", "total_credits_staked",
-            "credible_credits", "not_credible_credits",
-            "settled_at", "created_at", "updated_at",
-        ])
+        raise ValueError("Round is still open — close it first")
 
     # 2. Determine ground truth from source
     article_result = client.query(
@@ -71,12 +78,18 @@ def settle_round(client: Client, round_id: UUID) -> dict:
     losers = 0
 
     # 4. Process each vote
+    no_winners = winning_side == 0
+    refunds = 0
+
     for row in votes_result.result_rows:
         vote = dict(zip(vote_cols, row))
         vote_correct = vote["vote_choice"] == result
         stake = int(vote["credits_staked"])
 
-        if vote_correct and winning_side > 0:
+        if no_winners:
+            # No one picked the winning side — refund everyone
+            payout = stake
+        elif vote_correct:
             payout = (stake * total_pool) // winning_side
         else:
             payout = 0
@@ -94,7 +107,10 @@ def settle_round(client: Client, round_id: UUID) -> dict:
         ])
 
         # Credit transaction + update user balance
-        if vote_correct and payout > 0:
+        if no_winners:
+            _credit_user(client, vote["user_id"], stake, TxReason.REFUND, round_id, now)
+            refunds += 1
+        elif vote_correct and payout > 0:
             _credit_user(client, vote["user_id"], payout, TxReason.WIN, round_id, now)
             winners += 1
         else:
@@ -132,6 +148,7 @@ def settle_round(client: Client, round_id: UUID) -> dict:
         "total_pool": total_pool,
         "winners": winners,
         "losers": losers,
+        "refunds": refunds,
         "settled_at": now.isoformat(),
     }
 
@@ -209,6 +226,33 @@ def _update_source_stats(client: Client, source_id: UUID) -> None:
         "is_credible", "community_credibility_pct",
         "total_rounds", "correctly_voted_rounds",
         "created_at", "updated_at",
+    ])
+
+
+def close_round(client: Client, round_id: UUID) -> None:
+    """Mark an open round as closed so no more votes are accepted."""
+    rnd_result = client.query(
+        "SELECT * FROM rounds FINAL WHERE round_id = {id:UUID}",
+        parameters={"id": str(round_id)},
+    )
+    if not rnd_result.result_rows:
+        raise ValueError("Round not found")
+    rnd_cols = rnd_result.column_names
+    rnd = dict(zip(rnd_cols, rnd_result.result_rows[0]))
+
+    if rnd["status"] != "open":
+        return  # already closed or settled
+
+    client.insert("rounds", [[
+        round_id, rnd["article_id"], rnd["opens_at"], rnd["closes_at"],
+        "closed", None, int(rnd["total_credits_staked"]),
+        int(rnd["credible_credits"]), int(rnd["not_credible_credits"]),
+        rnd["settled_at"], rnd["created_at"], datetime.now(timezone.utc),
+    ]], column_names=[
+        "round_id", "article_id", "opens_at", "closes_at",
+        "status", "result", "total_credits_staked",
+        "credible_credits", "not_credible_credits",
+        "settled_at", "created_at", "updated_at",
     ])
 
 

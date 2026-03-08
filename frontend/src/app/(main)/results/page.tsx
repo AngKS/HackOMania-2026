@@ -1,17 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { Coins, Globe, ShieldCheck, ShieldX, Check } from "lucide-react";
-import {
-  getSettledRounds,
-  getArticle,
-  getSource,
-  getUserVote,
-  CURRENT_USER,
-} from "@/lib/data/fake";
-import type { Round } from "@/lib/schemas";
+import { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { Coins, ShieldCheck, ShieldX, Check, Globe } from "lucide-react";
+import { useSettledRounds, useArticles, useSources, useUserVote } from "@/lib/queries";
+import type { Round, Article, Source } from "@/lib/schemas";
+import { cn } from "@/lib/utils";
+import { useUser } from "@/lib/user-context";
+import SourceCredibilityMap from "@/components/shared/source-credibility-map";
 
-type Tab = "round" | "publisher" | "sector";
+type ViewTab = "recent" | "overall_sector";
+
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -74,13 +73,12 @@ function CommunityBar({
   );
 }
 
-function YourResultCard({ round }: { round: Round }) {
-  const article = getArticle(round.article_id);
-  const vote = getUserVote(round.round_id);
-  const source = article ? getSource(article.source_id) : null;
+function SettledRoundCard({ round, articleMap, sourceMap }: { round: Round; articleMap: Map<string, Article>; sourceMap: Map<string, Source> }) {
+  const article = articleMap.get(round.article_id);
+  const { data: vote } = useUserVote(round.round_id);
+  const source = article ? sourceMap.get(article.source_id) ?? null : null;
   if (!article) return null;
 
-  const isWin = vote?.is_correct === true;
   const totalPool = round.total_credits_staked;
   const crediblePct =
     totalPool > 0
@@ -88,6 +86,7 @@ function YourResultCard({ round }: { round: Round }) {
       : 50;
   const isCredibleResult =
     round.result === "credible" || round.result === "mostly_credible";
+  const isWin = vote?.is_correct === true;
 
   return (
     <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3.5">
@@ -110,12 +109,19 @@ function YourResultCard({ round }: { round: Round }) {
       </h3>
 
       {/* Source row */}
-      {source && (
-        <div className="flex items-center gap-2 text-[#78716C]">
-          <Globe className="w-4 h-4 text-[#A8A29E]" />
-          <span className="font-credit text-xs">Source: {source.name}</span>
-        </div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap">
+        {source && (
+          <>
+            <Globe className="w-3.5 h-3.5 text-[#A8A29E]" />
+            <span className="font-credit text-xs text-[#78716C]">
+              Source: {source.name}
+            </span>
+          </>
+        )}
+        <span className="px-2 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[9px] font-bold tracking-wider text-[#C2724A]">
+          {article.topic.toUpperCase()}
+        </span>
+      </div>
 
       <div className="h-px bg-[#E7E5E4]" />
 
@@ -138,7 +144,7 @@ function YourResultCard({ round }: { round: Round }) {
         )}
       </div>
 
-      {/* Payout section */}
+      {/* Payout section (shown if user voted) */}
       {vote && (
         <div className="flex gap-2">
           <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
@@ -182,119 +188,48 @@ function YourResultCard({ round }: { round: Round }) {
         </div>
       )}
 
+      {/* Pool stats (shown if user didn't vote) */}
+      {!vote && (
+        <div className="flex gap-2">
+          <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
+            <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
+              TOTAL POOL
+            </p>
+            <p className="font-credit text-base font-bold text-[#292524] mt-1">
+              {totalPool.toLocaleString()}
+            </p>
+          </div>
+          <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
+            <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
+              VOTE SPLIT
+            </p>
+            <p className="font-credit text-base font-bold text-[#292524] mt-1">
+              {crediblePct}% / {100 - crediblePct}%
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Community vote bar */}
       <CommunityBar crediblePct={crediblePct} result={round.result} />
     </div>
   );
 }
 
-function OtherRoundCard({ round }: { round: Round }) {
-  const article = getArticle(round.article_id);
-  const source = article ? getSource(article.source_id) : null;
-  if (!article) return null;
+// ── Main Results Page ──
 
-  const totalPool = round.total_credits_staked;
-  const crediblePct =
-    totalPool > 0
-      ? Math.round((round.credible_credits / totalPool) * 100)
-      : 50;
-  const isCredibleResult =
-    round.result === "credible" || round.result === "mostly_credible";
-
-  return (
-    <div className="rounded-2xl bg-white border border-[#E7E5E4] p-5 shadow-[0_4px_16px_rgba(41,37,36,0.03)] space-y-3">
-      {/* Top row */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0D9488]/20">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488]" />
-          <span className="font-credit text-[10px] font-semibold text-[#0D9488]">
-            Settled
-          </span>
-        </div>
-        <span className="font-credit text-xs text-[#A8A29E]">
-          {timeAgo(round.closes_at)}
-        </span>
-      </div>
-
-      {/* Headline */}
-      <h3 className="text-base font-bold text-[#292524] leading-snug tracking-tight">
-        {article.headline}
-      </h3>
-
-      {/* Source row */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {source && (
-          <>
-            <Globe className="w-3.5 h-3.5 text-[#A8A29E]" />
-            <span className="font-credit text-xs text-[#78716C]">
-              Source: {source.name}
-            </span>
-          </>
-        )}
-        <span className="px-2 py-0.5 rounded-md bg-[#C2724A]/10 font-credit text-[9px] font-bold tracking-wider text-[#C2724A]">
-          {article.topic.toUpperCase()}
-        </span>
-      </div>
-
-      <div className="h-px bg-[#E7E5E4]" />
-
-      {/* Truth row */}
-      <div className="flex items-center gap-2">
-        {isCredibleResult ? (
-          <>
-            <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
-            <span className="font-credit text-xs font-semibold text-[#0D9488]">
-              Verified Credible
-            </span>
-          </>
-        ) : (
-          <>
-            <ShieldX className="w-4 h-4 text-[#C2724A]" />
-            <span className="font-credit text-xs font-semibold text-[#C2724A]">
-              Not Credible
-            </span>
-          </>
-        )}
-      </div>
-
-      {/* Round stats */}
-      <div className="flex gap-2">
-        <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
-          <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
-            TOTAL POOL
-          </p>
-          <p className="font-credit text-base font-bold text-[#292524] mt-1">
-            {totalPool.toLocaleString()}
-          </p>
-        </div>
-        <div className="flex-1 rounded-lg bg-[#F1F1F1] p-3">
-          <p className="font-credit text-[9px] font-medium tracking-wider text-[#A8A29E]">
-            VOTE SPLIT
-          </p>
-          <p className="font-credit text-base font-bold text-[#292524] mt-1">
-            {crediblePct}% / {100 - crediblePct}%
-          </p>
-        </div>
-      </div>
-
-      {/* Community vote bar */}
-      <CommunityBar crediblePct={crediblePct} result={round.result} />
-    </div>
-  );
-}
+const REVEAL_SEEN_KEY = "truthstake_reveal_seen";
 
 export default function ResultsPage() {
-  const [tab, setTab] = useState<Tab>("round");
-  const settledRounds = getSettledRounds();
+  const router = useRouter();
+  const { user } = useUser();
+  const [viewTab, setViewTab] = useState<ViewTab>("recent");
+  const { data: settledRounds = [] } = useSettledRounds();
+  const { data: articles = [] } = useArticles();
+  const { data: sources = [] } = useSources();
 
-  // Rounds user voted on
-  const userRounds = settledRounds.filter(
-    (r) => getUserVote(r.round_id) !== undefined
-  );
-  // Rounds user didn't vote on
-  const otherRounds = settledRounds.filter(
-    (r) => getUserVote(r.round_id) === undefined
-  );
+  const articleMap = useMemo(() => new Map(articles.map(a => [a.article_id, a])), [articles]);
+  const sourceMap = useMemo(() => new Map(sources.map((s: any) => [s.source_id, s])), [sources]);
 
   return (
     <div className="min-h-screen bg-[#FAFAF9]">
@@ -306,69 +241,62 @@ export default function ResultsPage() {
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F1F1F1] border border-[#E7E5E4]">
           <Coins className="w-4 h-4 text-[#C2724A]" />
           <span className="font-credit text-sm font-bold text-[#292524]">
-            {CURRENT_USER.credits.toLocaleString()}
+            {user.credits.toLocaleString()}
           </span>
         </div>
       </header>
 
-      <div className="px-6 py-4 space-y-5 pb-24">
-        {/* Title */}
-        <h1 className="text-2xl font-bold text-[#292524] tracking-tight">
-          Results
-        </h1>
+      {/* View Tabs */}
+      <div className="flex gap-2 px-4 py-3 border-b border-[#E7E5E4] bg-[#FAFAF9]">
+        <button
+          onClick={() => setViewTab("recent")}
+          className={cn(
+            "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all",
+            viewTab === "recent"
+              ? "bg-[#C2724A] text-white font-semibold shadow-sm"
+              : "bg-[#F1F1F1] text-[#78716C] hover:bg-[#E7E5E4]"
+          )}
+        >
+          Recent
+        </button>
+        <button
+          onClick={() => setViewTab("overall_sector")}
+          className={cn(
+            "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all",
+            viewTab === "overall_sector"
+              ? "bg-[#C2724A] text-white font-semibold shadow-sm"
+              : "bg-[#F1F1F1] text-[#78716C] hover:bg-[#E7E5E4]"
+          )}
+        >
+          Overall Sector
+        </button>
+      </div>
 
-        {/* Pill tabs */}
-        <div className="flex rounded-full bg-[#F1F1F1] p-0.5">
-          {(["round", "publisher", "sector"] as Tab[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`flex-1 rounded-full py-2 text-[13px] font-medium transition-all capitalize ${
-                tab === t
-                  ? "bg-white text-[#292524] shadow-sm"
-                  : "text-[#A8A29E]"
-              }`}
-            >
-              {t === "round" ? "Round" : t === "publisher" ? "Publisher" : "Sector"}
-            </button>
-          ))}
-        </div>
+      <div className="px-5 py-4 space-y-5 pb-28">
+        {viewTab === "overall_sector" ? (
+          <SourceCredibilityMap />
+        ) : (
+          <>
+            {/* Title */}
+            <h1 className="text-2xl font-bold text-[#292524] tracking-tight">
+              Recent Results
+            </h1>
 
-        {/* Your Results */}
-        {userRounds.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-[#292524]">
-                Your Results
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#C2724A]/10 font-credit text-xs font-semibold text-[#C2724A]">
-                {userRounds.length}
-              </span>
-            </div>
-            {userRounds.map((round) => (
-              <YourResultCard key={round.round_id} round={round} />
-            ))}
-          </div>
-        )}
-
-        {/* Other Rounds */}
-        {otherRounds.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-base font-bold text-[#292524]">
-              Other Rounds
-            </h2>
-            {otherRounds.map((round) => (
-              <OtherRoundCard key={round.round_id} round={round} />
-            ))}
-          </div>
-        )}
-
-        {settledRounds.length === 0 && (
-          <div className="py-20 text-center">
-            <p className="text-sm text-[#A8A29E]">
-              No settled rounds yet. Check back later!
-            </p>
-          </div>
+            {/* All settled rounds */}
+            {settledRounds.length > 0 ? (
+              <div className="space-y-3">
+                {settledRounds.map((round) => (
+                  <SettledRoundCard key={round.round_id} round={round} articleMap={articleMap} sourceMap={sourceMap} />
+                ))}
+              </div>
+            ) : (
+              <div className="py-20 text-center">
+                <p className="text-sm text-[#A8A29E]">
+                  No settled rounds yet. Check back later!
+                </p>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

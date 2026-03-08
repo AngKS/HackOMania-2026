@@ -7,9 +7,39 @@ from clickhouse_connect.driver import Client
 from ..schemas import Article, Source
 
 
-def get_all_articles(client: Client) -> list[Article]:
-    """Fetch all deduplicated articles from ClickHouse."""
-    result = client.query("SELECT * FROM articles FINAL ORDER BY created_at DESC")
+def get_all_articles(
+    client: Client,
+    source: str | None = None,
+    max_length: int | None = None,
+    topic: str | None = None,
+) -> list[Article]:
+    """Fetch deduplicated articles with optional filtering.
+
+    Filters are applied dynamically — only non-None parameters add WHERE clauses.
+    All values are bound via ClickHouse parameter binding (no SQL injection).
+    """
+    clauses: list[str] = []
+    parameters: dict[str, str | int] = {}
+
+    if source is not None:
+        clauses.append("source ILIKE {source:String}")
+        parameters["source"] = f"%{source}%"
+
+    if max_length is not None:
+        clauses.append("length(article_text) <= {max_len:UInt32}")
+        parameters["max_len"] = max_length
+
+    if topic is not None:
+        clauses.append("has(tags, {topic:String})")
+        parameters["topic"] = topic
+
+    where = " AND ".join(clauses)
+    query = "SELECT * FROM articles FINAL"
+    if where:
+        query += f" WHERE {where}"
+    query += " ORDER BY created_at DESC"
+
+    result = client.query(query, parameters=parameters if parameters else None)
     columns = result.column_names
     return [Article(**dict(zip(columns, row))) for row in result.result_rows]
 
@@ -89,6 +119,28 @@ def _get_credibility(client: Client, article_id: UUID) -> dict:
         "total_credits": total_credits,
         "credibility_pct": pct,
     }
+
+
+def get_round_for_article(client: Client, article_id: UUID) -> dict | None:
+    """Return the latest round for an article, with odds."""
+    result = client.query(
+        "SELECT * FROM rounds FINAL "
+        "WHERE article_id = {id:UUID} "
+        "ORDER BY created_at DESC LIMIT 1",
+        parameters={"id": str(article_id)},
+    )
+    if not result.result_rows:
+        return None
+    columns = result.column_names
+    from ..schemas import Round as RoundModel
+
+    rnd = RoundModel(**dict(zip(columns, result.result_rows[0])))
+
+    from ..services.vote_service import get_round_odds
+
+    odds = get_round_odds(client, rnd.round_id)
+
+    return {"round": rnd.model_dump(mode="json"), "odds": odds}
 
 
 def get_article_details(client: Client, article_id: UUID) -> dict | None:

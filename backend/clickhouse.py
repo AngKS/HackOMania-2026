@@ -50,6 +50,8 @@ def _create_transactional_tables(client):
             article_text String CODEC(ZSTD(3)),
             article_url Nullable(String) CODEC(LZ4HC),
             source_id UUID CODEC(ZSTD(1)),
+            source String DEFAULT '' CODEC(LZ4HC),
+            tags Array(String) DEFAULT [] CODEC(ZSTD(1)),
             is_synthetic UInt8 CODEC(T64, ZSTD(1)),
             tags Array(String) DEFAULT [] CODEC(ZSTD(1)),
             published_date Nullable(DateTime64(3)) CODEC(Delta, ZSTD(1)),
@@ -59,6 +61,9 @@ def _create_transactional_tables(client):
         PARTITION BY toYYYYMM(created_at)
         ORDER BY article_id
     """)
+    # Migrate existing tables that may lack new columns
+    client.command("ALTER TABLE articles ADD COLUMN IF NOT EXISTS source String DEFAULT '' CODEC(LZ4HC) AFTER source_id")
+    client.command("ALTER TABLE articles ADD COLUMN IF NOT EXISTS tags Array(String) DEFAULT [] CODEC(ZSTD(1)) AFTER source")
 
     client.command("""
         CREATE TABLE IF NOT EXISTS article_back_sources (

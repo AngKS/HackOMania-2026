@@ -16,6 +16,14 @@ export const TopicSchema = z.enum([
   "entertainment",
   "sports",
   "environment",
+  "education",
+  "food",
+  "travel",
+  "gaming",
+  "property",
+  "law",
+  "transport",
+  "arts",
 ]);
 export type Topic = z.infer<typeof TopicSchema>;
 
@@ -35,6 +43,14 @@ export const TOPIC_LABELS: Record<Topic, string> = {
   entertainment: "Entertainment",
   sports: "Sports",
   environment: "Environment",
+  education: "Education",
+  food: "Food",
+  travel: "Travel",
+  gaming: "Gaming",
+  property: "Property",
+  law: "Law",
+  transport: "Transport",
+  arts: "Arts",
 };
 
 export const TOPIC_COLORS: Record<Topic, string> = {
@@ -53,6 +69,14 @@ export const TOPIC_COLORS: Record<Topic, string> = {
   entertainment: "bg-pink-500/20 text-pink-400",
   sports: "bg-lime-500/20 text-lime-400",
   environment: "bg-teal-500/20 text-teal-400",
+  education: "bg-blue-600/20 text-blue-500",
+  food: "bg-yellow-500/20 text-yellow-500",
+  travel: "bg-sky-600/20 text-sky-500",
+  gaming: "bg-fuchsia-500/20 text-fuchsia-400",
+  property: "bg-stone-500/20 text-stone-400",
+  law: "bg-slate-500/20 text-slate-400",
+  transport: "bg-zinc-500/20 text-zinc-400",
+  arts: "bg-rose-400/20 text-rose-300",
 };
 
 export const RoundStatusSchema = z.enum(["open", "closed", "settled"]);

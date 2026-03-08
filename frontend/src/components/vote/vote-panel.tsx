@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Round } from "@/lib/schemas";
-import { CURRENT_USER } from "@/lib/data/fake";
+import { useUser } from "@/lib/user-context";
 import { ShieldCheck, ShieldX, Check } from "lucide-react";
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
 }
 
 export function VotePanel({ round }: Props) {
+  const { user } = useUser();
   const [selectedVote, setSelectedVote] = useState<
     "credible" | "not_credible" | null
   >(null);
@@ -84,7 +85,7 @@ export function VotePanel({ round }: Props) {
             Stake Amount
           </span>
           <span className="font-credit text-[11px] font-medium text-[#A8A29E]">
-            Balance: {CURRENT_USER.credits.toLocaleString()}
+            Balance: {user.credits.toLocaleString()}
           </span>
         </div>
 
@@ -101,7 +102,7 @@ export function VotePanel({ round }: Props) {
           </span>
           <button
             onClick={() =>
-              setStakeAmount(Math.min(CURRENT_USER.credits, stakeAmount + 10))
+              setStakeAmount(Math.min(user.credits, stakeAmount + 10))
             }
             className="w-7 h-7 rounded-lg bg-[#F1F1F1] flex items-center justify-center text-[#78716C] hover:text-[#292524] transition-colors"
           >
@@ -115,7 +116,7 @@ export function VotePanel({ round }: Props) {
             <button
               key={amt}
               onClick={() =>
-                setStakeAmount(Math.min(CURRENT_USER.credits, amt))
+                setStakeAmount(Math.min(user.credits, amt))
               }
               className={`flex-1 py-2 rounded-lg font-credit text-xs font-semibold transition-all ${
                 stakeAmount === amt
