@@ -14,11 +14,11 @@ class TestListComments:
     def test_returns_comments(self, client, mock_ch_client):
         mock_ch_client.query.return_value = MockQueryResult(
             column_names=[
-                "comment_id", "article_id", "user_id", "username",
+                "comment_id", "article_id", "user_id", "username", "bot_profile_key",
                 "parent_comment_id", "content", "upvotes", "created_at",
             ],
             result_rows=[
-                [COMMENT_ID, ARTICLE_ID, USER_ID, "testuser", None, "Great article!", 5, NOW],
+                [COMMENT_ID, ARTICLE_ID, USER_ID, "testuser", None, None, "Great article!", 5, NOW],
             ],
         )
         resp = client.get(f"/articles/{ARTICLE_ID}/comments")
@@ -27,6 +27,8 @@ class TestListComments:
         assert len(data) == 1
         assert data[0]["content"] == "Great article!"
         assert data[0]["username"] == "testuser"
+        assert data[0]["actor_type"] == "human"
+        assert data[0]["is_bot"] is False
         assert data[0]["upvotes"] == 5
 
     def test_returns_empty_list_for_no_comments(self, client, mock_ch_client):
@@ -40,12 +42,12 @@ class TestListComments:
         child_id = uuid.uuid4()
         mock_ch_client.query.return_value = MockQueryResult(
             column_names=[
-                "comment_id", "article_id", "user_id", "username",
+                "comment_id", "article_id", "user_id", "username", "bot_profile_key",
                 "parent_comment_id", "content", "upvotes", "created_at",
             ],
             result_rows=[
-                [parent_id, ARTICLE_ID, USER_ID, "user1", None, "Parent", 0, NOW],
-                [child_id, ARTICLE_ID, USER_ID, "user2", parent_id, "Reply", 0, NOW],
+                [parent_id, ARTICLE_ID, USER_ID, "user1", None, None, "Parent", 0, NOW],
+                [child_id, ARTICLE_ID, USER_ID, "user2", None, parent_id, "Reply", 0, NOW],
             ],
         )
         resp = client.get(f"/articles/{ARTICLE_ID}/comments")
@@ -56,10 +58,10 @@ class TestListComments:
 
 class TestCreateComment:
     def test_create_comment_success(self, client, mock_ch_client):
-        # insert succeeds, then username query
+        # insert succeeds, then actor query
         mock_ch_client.query.return_value = MockQueryResult(
-            column_names=["username"],
-            result_rows=[["testuser"]],
+            column_names=["username", "profile_key"],
+            result_rows=[["testuser", None]],
         )
         resp = client.post(f"/articles/{ARTICLE_ID}/comments", json={
             "user_id": str(USER_ID),
@@ -69,15 +71,17 @@ class TestCreateComment:
         data = resp.json()
         assert data["content"] == "This is a test comment."
         assert data["username"] == "testuser"
+        assert data["actor_type"] == "human"
+        assert data["is_bot"] is False
         assert data["upvotes"] == 0
         assert data["parent_comment_id"] is None
 
     def test_create_reply_comment(self, client, mock_ch_client):
         parent_id = uuid.uuid4()
-        mock_ch_client.query.return_value = MockQueryResult(
-            column_names=["username"],
-            result_rows=[["testuser"]],
-        )
+        mock_ch_client.query.side_effect = [
+            MockQueryResult(column_names=["article_id"], result_rows=[[ARTICLE_ID]]),
+            MockQueryResult(column_names=["username", "profile_key"], result_rows=[["testuser", None]]),
+        ]
         resp = client.post(f"/articles/{ARTICLE_ID}/comments", json={
             "user_id": str(USER_ID),
             "content": "This is a reply.",
@@ -102,7 +106,7 @@ class TestCreateComment:
 
     def test_content_at_max_length_succeeds(self, client, mock_ch_client):
         mock_ch_client.query.return_value = MockQueryResult(
-            column_names=["username"], result_rows=[["testuser"]],
+            column_names=["username", "profile_key"], result_rows=[["testuser", None]],
         )
         resp = client.post(f"/articles/{ARTICLE_ID}/comments", json={
             "user_id": str(USER_ID),
@@ -130,3 +134,4 @@ class TestCreateComment:
         })
         assert resp.status_code == 201
         assert resp.json()["username"] == ""
+        assert resp.json()["actor_type"] == "human"

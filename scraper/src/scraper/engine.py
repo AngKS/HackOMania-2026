@@ -46,14 +46,44 @@ def _log(icon: str, msg: str, color: str = "") -> None:
     print(f"{color}{icon}  {msg}{_RESET}")
 
 
+def _parse_otlp_headers(raw_headers: str) -> dict[str, str]:
+    """Parse OTLP headers from JSON or key=value pairs."""
+    if not raw_headers.strip():
+        return {}
+
+    try:
+        parsed = json.loads(raw_headers)
+    except json.JSONDecodeError:
+        parsed = None
+
+    if isinstance(parsed, dict):
+        return {str(key): str(value) for key, value in parsed.items()}
+
+    headers: dict[str, str] = {}
+    for part in raw_headers.split(","):
+        key, separator, value = part.partition("=")
+        if separator and key.strip():
+            headers[key.strip()] = value.strip()
+    return headers
+
+
 def run_scraper(seed_url: str, settings: ScraperSettings) -> None:
     run_start = time.time()
 
-    # Initialize observability → LangFuse via OpenLit OTLP
-    _log("📡", "Initializing OpenLit → LangFuse observability...", _DIM)
+    # Initialize observability via OpenTelemetry / OpenLit.
+    _log("📡", "Initializing OpenLit observability...", _DIM)
     import openlit
 
-    if settings.langfuse_secret_key and settings.langfuse_public_key:
+    if settings.otlp_endpoint:
+        otlp_headers = _parse_otlp_headers(settings.otlp_headers)
+        openlit.init(
+            otlp_endpoint=settings.otlp_endpoint,
+            otlp_headers=otlp_headers or None,
+            application_name=settings.observability_service_name,
+            environment=settings.observability_environment,
+        )
+        _log("✅", f"Observability → custom OTLP ({settings.otlp_endpoint})", _GREEN)
+    elif settings.langfuse_secret_key and settings.langfuse_public_key:
         import base64
 
         # LangFuse OTLP endpoint uses Basic auth: public_key:secret_key
@@ -66,13 +96,16 @@ def run_scraper(seed_url: str, settings: ScraperSettings) -> None:
         openlit.init(
             otlp_endpoint=otlp_endpoint,
             otlp_headers=otlp_headers,
-            application_name="truthstake-scraper",
-            environment="development",
+            application_name=settings.observability_service_name,
+            environment=settings.observability_environment,
         )
         _log("✅", f"Observability → LangFuse OTLP ({otlp_endpoint})", _GREEN)
     else:
-        openlit.init()
-        _log("⚠️", "LangFuse keys not set — traces local only", _YELLOW)
+        openlit.init(
+            application_name=settings.observability_service_name,
+            environment=settings.observability_environment,
+        )
+        _log("⚠️", "No OTLP exporter configured — traces stay local only", _YELLOW)
 
     # Ensure data directory exists
     Path(settings.sqlite_db_path).parent.mkdir(parents=True, exist_ok=True)

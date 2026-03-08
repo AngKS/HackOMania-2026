@@ -82,19 +82,14 @@ class TestPlaceVoteSuccess:
     def test_inserts_vote_and_transaction(self, mock_ch_client):
         self._setup_success(mock_ch_client)
         vote_service.place_vote(mock_ch_client, USER_ID, ROUND_ID, "credible", 10)
-        # Should have called insert for: vote, vote_logs, user balance, credit_transaction, round update
-        assert mock_ch_client.insert.call_count == 5
+        # Should have called insert for: vote, vote_logs, user balance, credit_transaction.
+        assert mock_ch_client.insert.call_count == 4
 
-    def test_updates_round_totals(self, mock_ch_client):
+    def test_does_not_mutate_round_totals_directly(self, mock_ch_client):
         self._setup_success(mock_ch_client)
         vote_service.place_vote(mock_ch_client, USER_ID, ROUND_ID, "credible", 30)
-        # Last insert should be round update
-        round_insert = mock_ch_client.insert.call_args_list[-1]
-        assert round_insert[0][0] == "rounds"  # table name
-        round_data = round_insert[0][1][0]  # first row
-        assert round_data[6] == 30  # total_credits_staked
-        assert round_data[7] == 30  # credible_credits
-        assert round_data[8] == 0   # not_credible_credits
+        inserted_tables = [call.args[0] for call in mock_ch_client.insert.call_args_list]
+        assert "rounds" not in inserted_tables
 
 
 class TestCreateRound:

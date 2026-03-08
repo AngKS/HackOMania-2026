@@ -13,7 +13,6 @@ import {
   TrendingUp,
   TrendingDown,
   MessageSquare,
-  Users,
   Coins,
   Clock,
   ArrowUpRight,
@@ -26,14 +25,45 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useCommentsForArticle, useRoundVotesDetailed } from "@/lib/queries";
-import type { Round, Article, Comment, OddsDataPoint } from "@/lib/schemas";
+import type {
+  Round,
+  Article,
+  Comment,
+  OddsDataPoint,
+  RoundVoteDetail,
+} from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+
+type SourceSummary = {
+  name: string;
+  community_credibility_pct?: number | null;
+} | null;
 
 // ── Skeleton primitive ───────────────────────────────────────────────
 
 function Skeleton({ className }: { className?: string }) {
   return (
     <div className={cn("animate-pulse rounded bg-[#E7E5E4]/60", className)} />
+  );
+}
+
+function ActorBadge({
+  isBot,
+  compact = false,
+}: {
+  isBot: boolean;
+  compact?: boolean;
+}) {
+  if (!isBot) return null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full bg-sky-500/10 font-semibold uppercase tracking-wider text-sky-600",
+        compact ? "px-1.5 py-0.5 text-[8px]" : "px-2 py-0.5 text-[9px]"
+      )}
+    >
+      Bot
+    </span>
   );
 }
 
@@ -157,13 +187,6 @@ function formatCredits(n: number): string {
   return n.toLocaleString();
 }
 
-function formatTime(dateStr: string): string {
-  return new Date(dateStr).toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("en-US", {
     month: "short",
@@ -183,7 +206,7 @@ function timeAgo(dateStr: string): string {
 
 // ── Build chart data from historical votes ──────────────────────────
 
-function buildOddsFromVotes(votes: any[]): OddsDataPoint[] {
+function buildOddsFromVotes(votes: RoundVoteDetail[]): OddsDataPoint[] {
   if (votes.length === 0) return [];
 
   // Sort by voted_at ascending
@@ -223,7 +246,7 @@ function MarketMomentum({
   votes,
 }: {
   round: Round;
-  votes: any[];
+  votes: RoundVoteDetail[];
 }) {
   const totalPool = round.total_credits_staked;
   const crediblePct =
@@ -239,10 +262,10 @@ function MarketMomentum({
     const secondHalf = votes.slice(mid);
 
     const firstCredible = firstHalf.filter(
-      (v: any) => v.vote_choice === "credible"
+      (v) => v.vote_choice === "credible"
     ).length;
     const secondCredible = secondHalf.filter(
-      (v: any) => v.vote_choice === "credible"
+      (v) => v.vote_choice === "credible"
     ).length;
 
     const firstPct = firstHalf.length > 0 ? firstCredible / firstHalf.length : 0.5;
@@ -264,8 +287,8 @@ function MarketMomentum({
     for (let i = 0; i < votes.length; i += bucketSize) {
       const chunk = votes.slice(i, i + bucketSize);
       buckets.push({
-        credible: chunk.filter((v: any) => v.vote_choice === "credible").reduce((s: number, v: any) => s + v.credits_staked, 0),
-        notCredible: chunk.filter((v: any) => v.vote_choice === "not_credible").reduce((s: number, v: any) => s + v.credits_staked, 0),
+        credible: chunk.filter((v) => v.vote_choice === "credible").reduce((s, v) => s + v.credits_staked, 0),
+        notCredible: chunk.filter((v) => v.vote_choice === "not_credible").reduce((s, v) => s + v.credits_staked, 0),
       });
     }
     return buckets;
@@ -408,16 +431,16 @@ function PoolBreakdown({
   votes,
 }: {
   round: Round;
-  votes: any[];
+  votes: RoundVoteDetail[];
 }) {
   const isCredibleResult = round.result === "credible";
   const totalPool = round.total_credits_staked;
 
   const winningVotes = votes.filter(
-    (v: any) => v.vote_choice === round.result
+    (v) => v.vote_choice === round.result
   );
   const losingVotes = votes.filter(
-    (v: any) => v.vote_choice !== round.result
+    (v) => v.vote_choice !== round.result
   );
 
   const winningCredits = isCredibleResult
@@ -429,12 +452,12 @@ function PoolBreakdown({
 
   // Top stakers in winning pool
   const topWinners = [...winningVotes]
-    .sort((a: any, b: any) => b.credits_staked - a.credits_staked)
+    .sort((a, b) => b.credits_staked - a.credits_staked)
     .slice(0, 5);
 
   // Top stakers in losing pool
   const topLosers = [...losingVotes]
-    .sort((a: any, b: any) => b.credits_staked - a.credits_staked)
+    .sort((a, b) => b.credits_staked - a.credits_staked)
     .slice(0, 5);
 
   return (
@@ -526,7 +549,7 @@ function PoolBreakdown({
             <p className="text-[11px] text-[#A8A29E]">No voters</p>
           ) : (
             <div className="space-y-1">
-              {topWinners.map((v: any, i: number) => (
+              {topWinners.map((v, i) => (
                 <div
                   key={v.vote_id}
                   className="flex items-center justify-between rounded-lg bg-[#0D9488]/5 border border-[#0D9488]/10 px-2.5 py-1.5"
@@ -535,9 +558,12 @@ function PoolBreakdown({
                     <span className="text-[9px] font-bold text-[#0D9488] w-3">
                       #{i + 1}
                     </span>
-                    <span className="text-[11px] font-medium text-[#292524] truncate max-w-[80px]">
-                      {v.username || "Anon"}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-medium text-[#292524] truncate max-w-[80px]">
+                        {v.username || "Anon"}
+                      </span>
+                      <ActorBadge isBot={v.is_bot} compact />
+                    </div>
                   </div>
                   <span className="font-credit text-[11px] font-bold text-[#0D9488]">
                     {formatCredits(v.credits_staked)}
@@ -558,7 +584,7 @@ function PoolBreakdown({
             <p className="text-[11px] text-[#A8A29E]">No voters</p>
           ) : (
             <div className="space-y-1">
-              {topLosers.map((v: any, i: number) => (
+              {topLosers.map((v, i) => (
                 <div
                   key={v.vote_id}
                   className="flex items-center justify-between rounded-lg bg-[#C2724A]/5 border border-[#C2724A]/10 px-2.5 py-1.5"
@@ -567,9 +593,12 @@ function PoolBreakdown({
                     <span className="text-[9px] font-bold text-[#C2724A] w-3">
                       #{i + 1}
                     </span>
-                    <span className="text-[11px] font-medium text-[#292524] truncate max-w-[80px]">
-                      {v.username || "Anon"}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-medium text-[#292524] truncate max-w-[80px]">
+                        {v.username || "Anon"}
+                      </span>
+                      <ActorBadge isBot={v.is_bot} compact />
+                    </div>
                   </div>
                   <span className="font-credit text-[11px] font-bold text-[#C2724A]">
                     {formatCredits(v.credits_staked)}
@@ -619,9 +648,12 @@ function KeyDiscussions({ comments }: { comments: Comment[] }) {
               className="rounded-xl bg-[#FAFAF9] border border-[#E7E5E4] px-3.5 py-2.5"
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-semibold text-[#292524]">
-                  {c.username || "Anonymous"}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#292524]">
+                    {c.username || "Anonymous"}
+                  </span>
+                  <ActorBadge isBot={c.is_bot} compact />
+                </div>
                 <span className="text-[9px] text-[#A8A29E]">
                   {timeAgo(c.created_at)}
                 </span>
@@ -658,9 +690,13 @@ export function ResultDetailDialog({
   onOpenChange: (open: boolean) => void;
   round: Round;
   article: Article;
-  source: any;
+  source: SourceSummary;
 }) {
-  const { data: votes = [], isLoading: loadingVotes } = useRoundVotesDetailed(
+  const {
+    data: votes = [],
+    isLoading: loadingVotes,
+    isError: votesUnavailable,
+  } = useRoundVotesDetailed(
     open ? round.round_id : undefined
   );
   const { data: comments = [], isLoading: loadingComments } = useCommentsForArticle(
@@ -735,19 +771,22 @@ export function ResultDetailDialog({
 
         {/* Body sections */}
         <div className="px-5 py-4 space-y-6">
-          {loadingVotes ? (
-            <MarketMomentumSkeleton />
-          ) : (
+          {loadingVotes ? <MarketMomentumSkeleton /> : null}
+          {!loadingVotes && !votesUnavailable ? (
             <MarketMomentum round={round} votes={votes} />
-          )}
+          ) : null}
+          {votesUnavailable ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Vote history unavailable right now. Pool totals are still shown from the latest round snapshot.
+            </div>
+          ) : null}
 
           <div className="h-px bg-[#E7E5E4]" />
 
-          {loadingVotes ? (
-            <PoolBreakdownSkeleton />
-          ) : (
+          {loadingVotes ? <PoolBreakdownSkeleton /> : null}
+          {!loadingVotes && !votesUnavailable ? (
             <PoolBreakdown round={round} votes={votes} />
-          )}
+          ) : null}
 
           <div className="h-px bg-[#E7E5E4]" />
 

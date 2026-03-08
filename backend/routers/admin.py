@@ -19,7 +19,7 @@ router = APIRouter(
 
 class BatchCreateRoundsBody(BaseModel):
     count: int = Field(default=30, gt=0, le=200)
-    duration_minutes: int = Field(default=180, gt=0, le=1440)
+    duration_minutes: int = Field(default=5, gt=0, le=1440)
 
 
 @router.post("/rounds")

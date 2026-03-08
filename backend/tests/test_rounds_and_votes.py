@@ -7,7 +7,7 @@ import pytest
 
 from .conftest import (
     MockQueryResult, ROUND_COLUMNS, ROUND_ID, ROUND_ID_2,
-    ARTICLE_ID, USER_ID, USER_ID_2, VOTE_COLUMNS, USER_COLUMNS,
+    ARTICLE_ID, USER_ID, USER_ID_2, VOTE_COLUMNS, USER_COLUMNS, VOTE_ID,
     make_round_row, make_vote_row, make_user_row, NOW, CLOSES_AT,
 )
 
@@ -196,7 +196,7 @@ class TestPlaceVote:
             "vote_choice": "credible",
             "credits_staked": 10,
         })
-        assert resp.status_code == 400
+        assert resp.status_code == 409
         assert "already voted" in resp.json()["detail"]
 
     def test_vote_round_not_found_returns_400(self, client, mock_ch_client):
@@ -308,3 +308,31 @@ class TestListRoundVotes:
         mock_ch_client.query.return_value = MockQueryResult()
         resp = client.get(f"/rounds/{uuid.uuid4()}/votes")
         assert resp.status_code == 404
+
+
+class TestListRoundVotesDetailed:
+    def test_returns_actor_metadata_for_human_and_bot_votes(self, client, mock_ch_client):
+        mock_ch_client.query.side_effect = [
+            MockQueryResult(column_names=ROUND_COLUMNS, result_rows=[make_round_row()]),
+            MockQueryResult(
+                column_names=[
+                    "vote_id", "round_id", "article_id", "user_id",
+                    "username", "profile_key", "vote_choice", "credits_staked",
+                    "payout_received", "is_correct", "voted_at",
+                ],
+                result_rows=[
+                    [VOTE_ID, ROUND_ID, ARTICLE_ID, USER_ID, "testuser", None, "credible", 10, None, None, NOW],
+                    [uuid.uuid4(), ROUND_ID, ARTICLE_ID, USER_ID_2, "Clara Factwell", "clara_factwell", "not_credible", 25, None, None, NOW],
+                ],
+            ),
+        ]
+
+        resp = client.get(f"/rounds/{ROUND_ID}/votes/detailed")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data[0]["actor_type"] == "human"
+        assert data[0]["is_bot"] is False
+        assert data[0]["bot_profile_key"] is None
+        assert data[1]["actor_type"] == "bot"
+        assert data[1]["is_bot"] is True
+        assert data[1]["bot_profile_key"] == "clara_factwell"

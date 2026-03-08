@@ -243,7 +243,7 @@ def truncate_all(client) -> None:
     tables = [
         "comment_upvotes", "comments", "round_settlements", "vote_logs",
         "votes", "rounds", "credit_transactions", "articles",
-        "article_back_sources", "users", "sources",
+        "article_back_sources", "bots", "users", "sources",
         # Analytics / MV stores
         "mv_round_vote_stats_store", "mv_source_activity_store",
         "mv_daily_activity_store", "article_chains",

@@ -13,7 +13,7 @@ from clickhouse_connect.driver import Client
 
 from ..schemas import Article, TxReason
 from ..services import comment_service, vote_service
-from .profiles import BOT_PROFILES, BotProfile
+from .profiles import BOT_PROFILES, BOT_PROFILES_BY_EMAIL, BotProfile, profile_key
 from .reasoning import generate_reply, reason_about_article
 from .tracing import create_bot_trace
 
@@ -27,6 +27,137 @@ class BotUser:
     profile: BotProfile
     user_id: UUID
     balance: int
+
+
+def _upsert_bot_metadata(
+    client: Client,
+    user_id: UUID,
+    profile: BotProfile,
+    *,
+    is_active: bool = True,
+    disabled_at: datetime | None = None,
+    last_action_at: datetime | None = None,
+) -> None:
+    now = datetime.now(timezone.utc)
+    result = client.query(
+        "SELECT created_at, last_action_at FROM bots FINAL WHERE user_id = {id:UUID}",
+        parameters={"id": str(user_id)},
+    )
+    created_at = result.result_rows[0][0] if result.result_rows else now
+    previous_last_action_at = result.result_rows[0][1] if result.result_rows else None
+
+    client.insert(
+        "bots",
+        [[
+            user_id,
+            profile_key(profile),
+            profile.llm_provider,
+            profile.model,
+            profile.risk_level,
+            profile.stake_min,
+            profile.stake_max,
+            profile.participation_rate,
+            profile.comment_style,
+            profile.comment_susceptibility,
+            1 if is_active else 0,
+            disabled_at,
+            last_action_at or previous_last_action_at,
+            created_at,
+            now,
+        ]],
+        column_names=[
+            "user_id", "profile_key", "provider", "model", "risk_level",
+            "stake_min", "stake_max", "participation_rate", "comment_style",
+            "comment_susceptibility", "is_active", "disabled_at",
+            "last_action_at", "created_at", "updated_at",
+        ],
+    )
+
+
+def backfill_bot_metadata(client: Client) -> int:
+    """Backfill bot metadata for existing user rows that represent bots."""
+    result = client.query(
+        "SELECT user_id, email, username FROM users FINAL WHERE email LIKE '%.bot'"
+    )
+    backfilled = 0
+
+    for user_id, email, username in result.result_rows:
+        profile = BOT_PROFILES_BY_EMAIL.get(email)
+        if profile is None:
+            fallback_key = (username or email.split("@", 1)[0]).strip().lower().replace(" ", "_")
+            profile = BotProfile(
+                name=username or email.split("@", 1)[0],
+                email=f"{fallback_key}@legacy.bot",
+                persona="Legacy bot profile",
+                risk_level="medium",
+                stake_min=1,
+                stake_max=25,
+                participation_rate=0.5,
+                llm_provider="unknown",
+                model="unknown",
+                comment_style="legacy",
+                comment_susceptibility=0.5,
+            )
+        _upsert_bot_metadata(client, user_id, profile, is_active=True)
+        backfilled += 1
+
+    return backfilled
+
+
+def mark_bot_action(client: Client, user_id: UUID, action_at: datetime | None = None) -> None:
+    result = client.query(
+        "SELECT user_id, profile_key, provider, model, risk_level, stake_min, stake_max, "
+        "participation_rate, comment_style, comment_susceptibility, is_active, "
+        "disabled_at, created_at "
+        "FROM bots FINAL WHERE user_id = {id:UUID}",
+        parameters={"id": str(user_id)},
+    )
+    if not result.result_rows:
+        return
+
+    now = action_at or datetime.now(timezone.utc)
+    (
+        existing_user_id,
+        existing_profile_key,
+        provider,
+        model,
+        risk_level,
+        stake_min,
+        stake_max,
+        participation_rate,
+        comment_style_value,
+        comment_susceptibility,
+        is_active,
+        disabled_at,
+        created_at,
+    ) = result.result_rows[0]
+
+    client.insert(
+        "bots",
+        [[
+            existing_user_id,
+            existing_profile_key,
+            provider,
+            model,
+            risk_level,
+            stake_min,
+            stake_max,
+            participation_rate,
+            comment_style_value,
+            comment_susceptibility,
+            is_active,
+            disabled_at,
+            now,
+            created_at,
+            now,
+        ]],
+        column_names=[
+            "user_id", "profile_key", "provider", "model", "risk_level",
+            "stake_min", "stake_max", "participation_rate", "comment_style",
+            "comment_susceptibility", "is_active", "disabled_at",
+            "last_action_at", "created_at", "updated_at",
+        ],
+    )
 
 
 def ensure_bot_users(client: Client) -> list[BotUser]:
@@ -44,6 +175,7 @@ def ensure_bot_users(client: Client) -> list[BotUser]:
 
         if result.result_rows:
             balance = int(result.result_rows[0][0])
+            _upsert_bot_metadata(client, user_id, profile, is_active=True)
             print(f"[BOT INIT] Found existing bot: {profile.name} (balance={balance})")
             bot_users.append(BotUser(profile=profile, user_id=user_id, balance=balance))
             continue
@@ -59,6 +191,7 @@ def ensure_bot_users(client: Client) -> list[BotUser]:
                 "picture_url", "credits", "created_at", "updated_at",
             ],
         )
+        _upsert_bot_metadata(client, user_id, profile, is_active=True, last_action_at=now)
 
         # Signup bonus transaction
         tx_id = uuid.uuid4()
@@ -195,6 +328,7 @@ def execute_bot_vote(
             client, bot.user_id, round_id, decision["vote_choice"], stake,
         )
         bot.balance = result["balance_after"]
+        mark_bot_action(client, bot.user_id)
         print(f"[BOT SERVICE] ✅ {bot.profile.name} voted {decision['vote_choice']} | {stake} credits | balance={result['balance_after']} | {decision['reasoning'][:80]}")
         logger.info(
             "BOT VOTE: %s → %s (%d credits, conf=%.2f) | %s",
@@ -225,6 +359,7 @@ def execute_bot_vote(
     if comment_text:
         try:
             comment_service.add_comment(client, article.article_id, bot.user_id, comment_text)
+            mark_bot_action(client, bot.user_id)
             logger.debug("BOT COMMENT: %s posted on article %s", bot.profile.name, article.article_id)
         except Exception:
             logger.debug("Bot comment failed for %s", bot.profile.name, exc_info=True)
@@ -274,6 +409,7 @@ def execute_bot_reply(client: Client, bot: BotUser, article_id: UUID, round_id: 
                         client, article_id, bot.user_id, reply_text,
                         parent_comment_id=UUID(comment_id),
                     )
+                    mark_bot_action(client, bot.user_id)
                     logger.debug(
                         "BOT REPLY: %s replied to comment %s",
                         bot.profile.name, comment_id,
